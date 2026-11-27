@@ -118,13 +118,13 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
   assert.equal(categories.response.status, 200);
   assert.equal(categories.body.categories.length, 4);
 
-  const firstPage = await request("/api/recipes?page=1&limit=2");
-  assert.equal(firstPage.response.status, 200);
-  assert.equal(firstPage.body.total, 6);
-  assert.equal(firstPage.body.recipes.length, 2);
-  assert.equal(firstPage.body.totalPages, 3);
+  const allRecipes = await request("/api/recipes?page=2&limit=2");
+  assert.equal(allRecipes.response.status, 200);
+  assert.equal(allRecipes.body.total, 6);
+  assert.equal(allRecipes.body.recipes.length, 6);
+  assert.equal("totalPages" in allRecipes.body, false);
 
-  const search = await request("/api/recipes?keyword=ph%E1%BB%9F&limit=100");
+  const search = await request("/api/recipes?keyword=ph%E1%BB%9F");
   assert.equal(search.body.total, 1);
   assert.equal(search.body.recipes[0].name, "Phở bò");
 

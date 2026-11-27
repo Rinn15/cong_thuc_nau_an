@@ -2,12 +2,9 @@
 var CURRENT_USER_KEY = "kitchen_current_user";
 var currentUser = null;
 
-// Phân trang & Đánh giá
-var currentPage = 1;
-var itemsPerPage = 6;
+// Đánh giá & thống kê công thức
 var selectedReviewRating = 5;
 var totalRecipes = 0;
-var totalPages = 1;
 var recipeStats = { total: 0, fav: 0, quick: 0, avg: 0 };
 var adminUsers = [];
 var filterTimer;
@@ -85,8 +82,6 @@ async function apiCall(endpoint, method, body) {
 // ================== ĐỌC DỮ LIỆU TỪ BACKEND ==================
 async function loadData() {
   var params = new URLSearchParams({
-    page: String(currentPage),
-    limit: String(itemsPerPage),
     keyword: $("searchInput").value.trim(),
     category: $("filterCategory").value,
     level: $("filterLevel").value,
@@ -103,8 +98,6 @@ async function loadData() {
 
   recipes = results[0].recipes;
   totalRecipes = results[0].total;
-  totalPages = results[0].totalPages;
-  currentPage = results[0].page;
   recipeStats = results[1];
   render();
 }
@@ -192,39 +185,7 @@ function render() {
     ? "Hiển thị " + recipes.length + " / " + totalRecipes + " công thức"
     : totalRecipes === 0 ? "Chưa có công thức phù hợp." : "Đang tải công thức...";
 
-  renderPagination(totalRecipes, totalPages);
   renderStats();
-}
-
-function renderPagination(totalItems, totalPages) {
-  var container = $("paginationContainer");
-  var controls = $("paginationControls");
-  var info = $("paginationInfo");
-
-  if (!container || !controls || !info) return;
-
-  if (totalItems <= itemsPerPage) {
-    container.classList.add("hidden");
-    return;
-  }
-  container.classList.remove("hidden");
-
-  info.textContent = "Trang " + currentPage + " / " + totalPages + " (Tổng " + totalItems + " món)";
-
-  var html = "";
-  html += '<button class="btn-page" data-page="' + (currentPage - 1) + '" ' + (currentPage === 1 ? "disabled" : "") + '>◀ Trước</button>';
-
-  for (var p = 1; p <= totalPages; p++) {
-    if (totalPages <= 7 || p === 1 || p === totalPages || (p >= currentPage - 1 && p <= currentPage + 1)) {
-      html += '<button class="btn-page' + (p === currentPage ? " active" : "") + '" data-page="' + p + '">' + p + '</button>';
-    } else if (p === currentPage - 2 || p === currentPage + 2) {
-      html += '<span style="color:var(--muted); padding: 0 4px">...</span>';
-    }
-  }
-
-  html += '<button class="btn-page" data-page="' + (currentPage + 1) + '" ' + (currentPage === totalPages ? "disabled" : "") + '>Sau ▶</button>';
-
-  controls.innerHTML = html;
 }
 
 function renderStats() {
@@ -1263,14 +1224,12 @@ function resetFilters() {
   $("filterLevel").value = "";
   $("sortSelect").value = "newest";
   $("favOnly").checked = false;
-  currentPage = 1;
   loadData().catch(function (err) {
     showToast("Không thể tải công thức: " + err.message, true);
   });
 }
 
 function handleFilterInput() {
-  currentPage = 1;
   clearTimeout(filterTimer);
   filterTimer = setTimeout(function () {
     loadData().catch(function (err) {
@@ -1289,23 +1248,6 @@ $("filterCategory").addEventListener("change", handleFilterInput);
 $("filterLevel").addEventListener("change", handleFilterInput);
 $("sortSelect").addEventListener("change", handleFilterInput);
 $("favOnly").addEventListener("change", handleFilterInput);
-
-// Sự kiện chuyển trang (Pagination)
-$("paginationControls").addEventListener("click", function (e) {
-  var btn = e.target.closest(".btn-page");
-  if (!btn || btn.disabled) return;
-  var page = Number(btn.dataset.page);
-  if (page && page !== currentPage) {
-    currentPage = page;
-    loadData().catch(function (err) {
-      showToast("Không thể tải công thức: " + err.message, true);
-    });
-    var toolbarEl = $("toolbarSection") || $("recipeList");
-    if (toolbarEl) {
-      window.scrollTo({ top: toolbarEl.offsetTop - 80, behavior: "smooth" });
-    }
-  }
-});
 
 // Sự kiện thanh điều hướng (Navbar Links)
 ["navHome", "navStats", "navRecipes"].forEach(function (navId) {

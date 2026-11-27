@@ -50,7 +50,7 @@ Bộ kiểm thử cần MongoDB đang chạy và sử dụng database kiểm th�
 - Đăng ký, đăng nhập, đăng xuất; mật khẩu được băm bằng bcrypt.
 - Xem và cập nhật hồ sơ, đổi mật khẩu.
 - Thêm, xem, sửa, xóa công thức qua REST API; chỉ tác giả hoặc quản trị viên được sửa/xóa.
-- Tìm kiếm, lọc danh mục/độ khó/yêu thích và phân trang.
+- Tìm kiếm, lọc danh mục/độ khó/yêu thích; hiển thị toàn bộ công thức phù hợp trên một trang.
 - Quản lý người dùng dành cho quản trị viên; backend xác thực vai trò và trạng thái tài khoản.
 - Thống kê công thức, món yêu thích, món nhanh và thời gian nấu trung bình.
 

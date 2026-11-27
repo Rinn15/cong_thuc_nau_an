@@ -87,12 +87,6 @@ async function validateRecipe(body) {
 }
 
 router.get("/", async (req, res) => {
-  const pageValue = Number.parseInt(req.query.page, 10);
-  const limitValue = Number.parseInt(req.query.limit, 10);
-  const page = Number.isInteger(pageValue) && pageValue > 0 ? pageValue : 1;
-  const limit = Number.isInteger(limitValue) && limitValue > 0
-    ? Math.min(limitValue, 100)
-    : 6;
   const keyword = typeof req.query.keyword === "string" ? req.query.keyword.trim() : "";
   const category = typeof req.query.category === "string" ? req.query.category.trim() : "";
   const level = typeof req.query.level === "string" ? req.query.level.trim() : "";
@@ -102,20 +96,15 @@ router.get("/", async (req, res) => {
   if (category) {
     const categoryRecord = await categories.findOne({ name: category });
     if (!categoryRecord) {
-      return res.json({ recipes: [], total: 0, page, limit, totalPages: 1 });
+      return res.json({ recipes: [], total: 0 });
     }
     filter.categoryId = categoryRecord.id;
   }
 
-  const total = await getDatabase().collection("recipes").countDocuments(filter);
-  const pageCount = Math.ceil(total / limit) || 1;
-  const currentPage = Math.min(page, pageCount);
   const sort = sortOptions[req.query.sort] || sortOptions.newest;
   const records = await getDatabase().collection("recipes")
     .find(filter, { projection: { _id: 0 } })
     .sort(sort)
-    .skip((currentPage - 1) * limit)
-    .limit(limit)
     .toArray();
   const categoryRecords = await categories.find().toArray();
   const categoryNames = new Map(categoryRecords.map((item) => [item.id, item.name]));
@@ -123,10 +112,7 @@ router.get("/", async (req, res) => {
 
   return res.json({
     recipes,
-    total,
-    page: currentPage,
-    limit,
-    totalPages: pageCount
+    total: recipes.length
   });
 });
 
