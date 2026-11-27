@@ -8,7 +8,9 @@ const { MongoClient } = require("mongodb");
 
 const projectRoot = path.join(__dirname, "..");
 const databaseName = "bep_nha_minh_test_" + process.pid + "_" + Date.now();
+const migrationDatabaseName = databaseName + "_migration";
 const mongoUri = "mongodb://127.0.0.1:27017/" + databaseName;
+const migrationUri = "mongodb://127.0.0.1:27017/" + migrationDatabaseName;
 const jwtSecret = require("node:crypto").randomBytes(48).toString("hex");
 let mongoClient;
 let server;
@@ -99,6 +101,7 @@ after(async () => {
   }
   if (mongoClient) {
     await mongoClient.db(databaseName).dropDatabase();
+    await mongoClient.db(migrationDatabaseName).dropDatabase();
     await mongoClient.close();
   }
 });
@@ -357,4 +360,113 @@ test("demo content adds only missing records and can be run repeatedly", async (
     recipes: await database.collection("recipes").countDocuments(),
     reviews: await database.collection("reviews").countDocuments()
   }, afterFirstRun);
+});
+
+test("local data migration is add-only, keeps online users and can be repeated", async () => {
+  const sourceDatabase = mongoClient.db(databaseName);
+  const targetDatabase = mongoClient.db(migrationDatabaseName);
+
+  await targetDatabase.collection("users").insertOne({
+    id: 1,
+    username: "online_admin",
+    role: "admin"
+  });
+  await targetDatabase.collection("categories").insertMany([
+    { id: 1, name: "Món chính" },
+    { id: 2, name: "Món phụ" },
+    { id: 3, name: "Tráng miệng" },
+    { id: 4, name: "Đồ uống" }
+  ]);
+  const existingRecipe = {
+    id: 100,
+    name: "Món đã có online",
+    nameKey: "món đã có online",
+    categoryId: 1,
+    level: "Dễ",
+    time: 20,
+    servings: 2,
+    ingredients: ["Rau"],
+    steps: ["Nấu"],
+    favorite: false,
+    authorId: 1,
+    authorName: "Tài khoản online",
+    createdAt: new Date().toISOString()
+  };
+  const existingReview = {
+    id: 100,
+    recipeId: existingRecipe.id,
+    userId: 1,
+    userName: "Tài khoản online",
+    avatar: "👤",
+    rating: 5,
+    comment: "Đánh giá đã có",
+    createdAt: new Date().toISOString()
+  };
+  const savedExistingRecipe = {
+    ...existingRecipe,
+    _id: (await targetDatabase.collection("recipes").insertOne(existingRecipe)).insertedId
+  };
+  const savedExistingReview = {
+    ...existingReview,
+    _id: (await targetDatabase.collection("reviews").insertOne(existingReview)).insertedId
+  };
+  await targetDatabase.collection("counters").insertMany([
+    { _id: "recipes", seq: 100 },
+    { _id: "reviews", seq: 100 }
+  ]);
+
+  function runMigration(args) {
+    return spawnSync(
+      process.execPath,
+      [path.join(projectRoot, "server", "migrate-local-data.js"), ...args],
+      {
+        cwd: projectRoot,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          MONGODB_URI: mongoUri,
+          TARGET_MONGODB_URI: migrationUri
+        }
+      }
+    );
+  }
+
+  const preview = runMigration([]);
+  assert.equal(preview.status, 0, preview.stderr || preview.stdout);
+  assert.match(preview.stdout, /"mode":"dry-run"/);
+  assert.match(preview.stdout, /"recipesToAdd":16/);
+  assert.match(preview.stdout, /"reviewsToAdd":23/);
+  assert.equal(await targetDatabase.collection("recipes").countDocuments(), 1);
+  assert.equal(await targetDatabase.collection("reviews").countDocuments(), 1);
+
+  const firstApply = runMigration(["--apply"]);
+  assert.equal(firstApply.status, 0, firstApply.stderr || firstApply.stdout);
+  assert.match(firstApply.stdout, /Đã chép 16 công thức và 23 đánh giá/);
+  assert.equal(await targetDatabase.collection("users").countDocuments(), 1);
+  assert.equal(await targetDatabase.collection("categories").countDocuments(), 4);
+  assert.equal(await targetDatabase.collection("recipes").countDocuments(), 17);
+  assert.equal(await targetDatabase.collection("reviews").countDocuments(), 24);
+  assert.deepEqual(
+    await targetDatabase.collection("recipes").findOne({ id: existingRecipe.id }),
+    savedExistingRecipe
+  );
+  assert.deepEqual(
+    await targetDatabase.collection("reviews").findOne({ id: existingReview.id }),
+    savedExistingReview
+  );
+
+  const importedRecipe = await targetDatabase.collection("recipes").findOne({ name: "Phở bò" });
+  const importedReview = await targetDatabase.collection("reviews").findOne({
+    userName: "Nguyễn Văn A",
+    comment: "Nước dùng phở bò rất thanh và đậm đà đúng điệu truyền thống!"
+  });
+  assert.equal(importedRecipe.authorId, null);
+  assert.equal(importedReview.userId, null);
+
+  const secondApply = runMigration(["--apply"]);
+  assert.equal(secondApply.status, 0, secondApply.stderr || secondApply.stdout);
+  assert.match(secondApply.stdout, /"recipesToAdd":0/);
+  assert.match(secondApply.stdout, /"reviewsToAdd":0/);
+  assert.equal(await targetDatabase.collection("recipes").countDocuments(), 17);
+  assert.equal(await targetDatabase.collection("reviews").countDocuments(), 24);
 });

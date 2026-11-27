@@ -51,6 +51,24 @@ npm test
 
 Bộ kiểm thử cần MongoDB đang chạy và sử dụng database kiểm thử riêng.
 
+## Chép dữ liệu local lên database online
+
+Vercel đang có 0 công thức nhưng database local có dữ liệu riêng. Nếu muốn đưa dữ liệu lên database mà Vercel đang dùng, thêm URI MongoDB của Vercel vào biến `TARGET_MONGODB_URI` trong `.env`; giữ nguyên `MONGODB_URI` để nó tiếp tục trỏ tới database local. Không gửi URI qua chat hoặc lưu trong Git.
+
+Chạy xem trước trước:
+
+```bash
+npm run migrate:local-data
+```
+
+Lệnh này không ghi dữ liệu. Kiểm tra database đích và số món/đánh giá trong kết quả; nếu đúng, chạy:
+
+```bash
+npm run migrate:local-data -- --apply
+```
+
+Công cụ chỉ thêm món và đánh giá còn thiếu, không xóa hoặc ghi đè nội dung trùng tên nhưng khác dữ liệu. Tài khoản hiện có ở online không bị thay đổi; quyền chủ sở hữu món được đặt thành chỉ quản trị viên quản lý, còn tên người đánh giá được giữ nguyên. Hãy sao lưu database online trước khi xác nhận `--apply`.
+
 ## Chức năng chính
 
 - Đăng ký, đăng nhập, đăng xuất; mật khẩu được băm bằng bcrypt.
