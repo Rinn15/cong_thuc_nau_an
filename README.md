@@ -1,0 +1,55 @@
+# Bếp Nhà Mình
+
+Ứng dụng web quản lý và gợi ý công thức nấu ăn. Frontend dùng HTML, CSS, JavaScript và Bootstrap; backend dùng Node.js, Express và REST API; dữ liệu được lưu trong MongoDB.
+
+## Chạy trên máy cá nhân
+
+Yêu cầu Node.js 18 trở lên và MongoDB Community 8.0 đang chạy. Cấu hình MongoDB và `JWT_SECRET` trong `.env` (tham khảo `.env.example`), sau đó:
+
+```bash
+npm install
+npm start
+```
+
+Mở **http://localhost:3000**. Không mở `index.html` bằng `file://`, vì các chức năng cần backend.
+
+### Dữ liệu ban đầu
+
+- Có dữ liệu cũ trong `server/database.sqlite`: chạy `npm run migrate:sqlite` để sao chép sang MongoDB. Lệnh không sửa hoặc xóa file SQLite.
+- Cài mới/chưa có SQLite: chạy `npm run seed`. Lệnh chỉ nạp dữ liệu mẫu nếu các collection đang trống.
+
+Tài khoản mẫu: `admin` / `admin123`, `nguyenvana` / `123456`, `tranthib` / `123456`. Hãy đổi mật khẩu kiểm thử sau khi đăng nhập.
+
+## Triển khai GitHub Pages + Render + MongoDB Atlas
+
+GitHub Pages chỉ lưu trữ frontend tĩnh. Backend Express phải chạy trên dịch vụ riêng và dùng MongoDB Atlas (MongoDB local trên máy không thể được truy cập từ Internet).
+
+1. Tạo MongoDB Atlas cluster và database user. Trong **Network Access**, cho phép kết nối từ Render theo hướng dẫn của dịch vụ. Không đưa URI hoặc mật khẩu vào mã nguồn.
+2. Trên Render, tạo dịch vụ mới bằng **Blueprint** từ repository này. Blueprint ở `render.yaml` tạo web service Node.js. Điền `MONGODB_URI` trong phần biến môi trường Render; `JWT_SECRET` được Render tạo ngẫu nhiên. `CORS_ORIGIN` được đặt cho `https://rinn15.github.io`.
+3. Nếu Atlas còn trống và bạn muốn dữ liệu mẫu, chạy `MONGODB_URI='URI-cua-Atlas' npm run seed` trong Terminal trên máy bạn. Chỉ thay URI trực tiếp trong Terminal, không gửi URI qua chat hoặc lưu trong Git. Cho phép IP hiện tại của máy trong Atlas Network Access trong lúc nạp dữ liệu, rồi cấu hình lại danh sách IP cho Render. Lệnh seed chỉ thêm dữ liệu vào database trống.
+4. Trong GitHub repository **Settings → Pages**, chọn nguồn **GitHub Actions**.
+5. Trong **Settings → Secrets and variables → Actions → Variables**, tạo biến `API_BASE_URL` với URL HTTPS của dịch vụ Render (ví dụ `https://bep-nha-minh-api.onrender.com`, không thêm `/api`).
+6. Đẩy commit lên nhánh `main` hoặc chạy workflow **Deploy frontend to GitHub Pages** ở tab **Actions**. Trang dự án sẽ ở `https://rinn15.github.io/cong_thuc_nau_an/`.
+
+Workflow chỉ đóng gói frontend và Bootstrap; không đưa mã backend, `.env` hay dữ liệu SQLite lên Pages. Atlas là database riêng, không tự sao chép dữ liệu MongoDB đang có trên máy. Nếu muốn chuyển dữ liệu hiện tại lên Atlas, cần thực hiện riêng sau khi xác nhận dữ liệu nào được phép tải lên. Nếu đổi tên miền Pages, cập nhật `CORS_ORIGIN` trong `render.yaml` và triển khai lại dịch vụ backend.
+
+Gói Render miễn phí có thể tạm ngừng khi không hoạt động, nên lần truy cập đầu có thể cần chờ backend khởi động.
+
+## Kiểm thử
+
+```bash
+npm test
+```
+
+Bộ kiểm thử cần MongoDB đang chạy và sử dụng database kiểm thử riêng.
+
+## Chức năng chính
+
+- Đăng ký, đăng nhập, đăng xuất; mật khẩu được băm bằng bcrypt.
+- Xem và cập nhật hồ sơ, đổi mật khẩu.
+- Thêm, xem, sửa, xóa công thức qua REST API; chỉ tác giả hoặc quản trị viên được sửa/xóa.
+- Tìm kiếm, lọc danh mục/độ khó/yêu thích và phân trang.
+- Quản lý người dùng dành cho quản trị viên; backend xác thực vai trò và trạng thái tài khoản.
+- Thống kê công thức, món yêu thích, món nhanh và thời gian nấu trung bình.
+
+MongoDB lưu bốn collection có liên hệ bằng mã định danh: `users`, `categories`, `recipes`, `reviews`. Collection `counters` cấp mã tăng dần.

@@ -1,0 +1,5 @@
+node_modules/
+server/database.sqlite
+.env
+*.log
+.DS_Store

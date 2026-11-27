@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Sổ tay công thức nấu ăn: thêm, sửa, xóa, tìm kiếm và lưu món yêu thích.">
+  <title>Bếp Nhà Mình - Sổ tay công thức nấu ăn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <div class="logo">🍳 Bếp Nhà Mình</div>
+        <nav class="nav-menu">
+          <a href="#heroSection" class="nav-link active" id="navHome">Trang chủ</a>
+          <a href="#statsSection" class="nav-link" id="navStats">Thống kê</a>
+          <a href="#toolbarSection" class="nav-link" id="navRecipes">Công thức</a>
+        </nav>
+      </div>
+      <div class="header-actions">
+        <button id="btnRandom" class="btn btn-outline">🎲 Hôm nay ăn gì?</button>
+        <button id="btnAdd" class="btn btn-primary">+ Thêm công thức</button>
+        <button id="btnAdminUsers" class="btn btn-admin hidden" title="Bảng quản lý người dùng">🛡️ Quản lý người dùng</button>
+        <!-- Khối tài khoản -->
+        <div id="authActions" class="auth-actions">
+          <button id="btnOpenAuth" class="btn btn-auth">🔑 Đăng nhập</button>
+          <div id="userProfile" class="user-profile hidden">
+            <button type="button" id="btnOpenProfile" class="user-badge-btn" title="Xem & Quản lý thông tin cá nhân">
+              <span class="user-badge" id="userNameDisplay">👤 Người dùng</span>
+            </button>
+            <button id="btnLogout" class="btn-logout" title="Đăng xuất">Đăng xuất</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" id="heroSection">
+      <h1>Sổ tay công thức nấu ăn</h1>
+      <p>Lưu lại những món ngon của gia đình bạn, tìm kiếm nhanh và nấu theo số người ăn.</p>
+    </section>
+
+    <!-- Thống kê -->
+    <section class="stats" id="statsSection">
+      <div class="stat-card">
+        <span class="stat-number" id="statTotal">0</span>
+        <span class="stat-label">Công thức</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number" id="statFav">0</span>
+        <span class="stat-label">Yêu thích</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number" id="statAvg">0</span>
+        <span class="stat-label">Phút nấu trung bình</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-number" id="statQuick">0</span>
+        <span class="stat-label">Món nhanh (≤ 30 phút)</span>
+      </div>
+    </section>
+
+    <!-- Thanh công cụ: tìm kiếm, lọc, sắp xếp -->
+    <section class="toolbar" id="toolbarSection">
+      <input class="form-control" type="text" id="searchInput" placeholder="🔍 Tìm theo tên món hoặc nguyên liệu...">
+      <select class="form-select" id="filterCategory">
+        <option value="">Tất cả loại món</option>
+        <option value="Món chính">Món chính</option>
+        <option value="Món phụ">Món phụ</option>
+        <option value="Tráng miệng">Tráng miệng</option>
+        <option value="Đồ uống">Đồ uống</option>
+      </select>
+      <select class="form-select" id="filterLevel">
+        <option value="">Mọi độ khó</option>
+        <option value="Dễ">Dễ</option>
+        <option value="Trung bình">Trung bình</option>
+        <option value="Khó">Khó</option>
+      </select>
+      <select class="form-select" id="sortSelect">
+        <option value="newest">Mới nhất</option>
+        <option value="name">Tên A → Z</option>
+        <option value="timeAsc">Thời gian tăng dần</option>
+        <option value="timeDesc">Thời gian giảm dần</option>
+      </select>
+      <label class="checkbox">
+        <input type="checkbox" id="favOnly"> Chỉ món yêu thích
+      </label>
+      <button id="btnReset" class="btn btn-light">Xóa bộ lọc</button>
+    </section>
+
+    <p class="result-count" id="resultCount"></p>
+
+    <!-- Danh sách công thức -->
+    <section id="recipeList" class="recipe-grid"></section>
+
+    <!-- Phân trang -->
+    <div id="paginationContainer" class="pagination-container hidden">
+      <div class="pagination-info" id="paginationInfo">Trang 1 / 1</div>
+      <div class="pagination-controls" id="paginationControls"></div>
+    </div>
+
+    <div id="emptyState" class="empty hidden">
+      <div class="empty-icon">🥄</div>
+      <p>Không tìm thấy công thức nào phù hợp.</p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>© 2026 Bếp Nhà Mình · Công thức được lưu trong cơ sở dữ liệu</p>
+  </footer> 
+
+  <!-- Modal: Form thêm / sửa -->
+  <div id="formModal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" data-close>&times;</button>
+      <h2 id="formTitle">Thêm công thức</h2>
+
+      <form id="recipeForm" novalidate>
+        <div class="form-group">
+          <label for="fName">Tên món *</label>
+          <input type="text" id="fName" placeholder="VD: Phở bò">
+          <p class="error" id="errName"></p>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fCategory">Loại món *</label>
+            <select id="fCategory">
+              <option value="">-- Chọn --</option>
+              <option value="Món chính">Món chính</option>
+              <option value="Món phụ">Món phụ</option>
+              <option value="Tráng miệng">Tráng miệng</option>
+              <option value="Đồ uống">Đồ uống</option>
+            </select>
+            <p class="error" id="errCategory"></p>
+          </div>
+          <div class="form-group">
+            <label for="fLevel">Độ khó</label>
+            <select id="fLevel">
+              <option value="Dễ">Dễ</option>
+              <option value="Trung bình">Trung bình</option>
+              <option value="Khó">Khó</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fTime">Thời gian (phút) *</label>
+            <input type="number" id="fTime" min="1" placeholder="VD: 45">
+            <p class="error" id="errTime"></p>
+          </div>
+          <div class="form-group">
+            <label for="fServings">Số người ăn *</label>
+            <input type="number" id="fServings" min="1" placeholder="VD: 4">
+            <p class="error" id="errServings"></p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fIngredients">Nguyên liệu * <small>(mỗi dòng 1 nguyên liệu, số lượng ở đầu dòng)</small></label>
+          <textarea id="fIngredients" rows="4" placeholder="500 g thịt bò&#10;2 củ hành tây"></textarea>
+          <p class="error" id="errIngredients"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="fSteps">Các bước làm * <small>(mỗi dòng 1 bước)</small></label>
+          <textarea id="fSteps" rows="4" placeholder="Rửa sạch thịt&#10;Ướp gia vị 15 phút"></textarea>
+          <p class="error" id="errSteps"></p>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-light" data-close>Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Xem chi tiết -->
+  <div id="detailModal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" data-close>&times;</button>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Tài khoản (Đăng nhập / Đăng ký) -->
+  <div id="authModal" class="modal hidden">
+    <div class="modal-box auth-box">
+      <button class="modal-close" data-close>&times;</button>
+
+      <!-- Tabs chuyển đổi -->
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="auth-tab active">Đăng nhập</button>
+        <button type="button" id="tabRegister" class="auth-tab">Đăng ký</button>
+      </div>
+
+      <!-- Form Đăng nhập -->
+      <form id="loginForm" novalidate>
+        <div class="form-group">
+          <label for="loginUsername">Tên đăng nhập *</label>
+          <input type="text" id="loginUsername" placeholder="Nhập tên đăng nhập" autocomplete="username">
+          <p class="error" id="errLoginUsername"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Mật khẩu *</label>
+          <input type="password" id="loginPassword" placeholder="Nhập mật khẩu" autocomplete="current-password">
+          <p class="error" id="errLoginPassword"></p>
+        </div>
+
+        <div class="form-actions auth-actions-full">
+          <button type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
+        </div>
+
+        <p class="auth-switch-text">
+          Chưa có tài khoản? <a href="javascript:void(0)" id="linkToRegister">Đăng ký ngay</a>
+        </p>
+      </form>
+
+      <!-- Form Đăng ký -->
+      <form id="registerForm" class="hidden" novalidate>
+        <div class="form-group">
+          <label for="regFullName">Họ và tên *</label>
+          <input type="text" id="regFullName" placeholder="VD: Nguyễn Văn A">
+          <p class="error" id="errRegFullName"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="regUsername">Tên đăng nhập *</label>
+          <input type="text" id="regUsername" placeholder="Tối thiểu 3 ký tự (chữ hoặc số)" autocomplete="username">
+          <p class="error" id="errRegUsername"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword">Mật khẩu *</label>
+          <input type="password" id="regPassword" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password">
+          <p class="error" id="errRegPassword"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="regConfirmPassword">Xác nhận mật khẩu *</label>
+          <input type="password" id="regConfirmPassword" placeholder="Nhập lại mật khẩu" autocomplete="new-password">
+          <p class="error" id="errRegConfirmPassword"></p>
+        </div>
+
+        <div class="form-actions auth-actions-full">
+          <button type="submit" class="btn btn-primary btn-block">Tạo tài khoản</button>
+        </div>
+
+        <p class="auth-switch-text">
+          Đã có tài khoản? <a href="javascript:void(0)" id="linkToLogin">Đăng nhập</a>
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Quản lý tài khoản (Xem & Cập nhật thông tin cá nhân) -->
+  <div id="profileModal" class="modal hidden">
+    <div class="modal-box profile-box">
+      <button class="modal-close" data-close>&times;</button>
+
+      <!-- Tóm tắt hồ sơ người dùng -->
+      <div class="profile-header-summary">
+        <div class="profile-avatar-large" id="profileAvatarDisplay">👤</div>
+        <div class="profile-title-info">
+          <h2 id="profileFullNameDisplay">Họ và Tên</h2>
+          <p class="profile-username" id="profileUsernameDisplay">@username</p>
+          <div class="profile-badges">
+            <span class="profile-chip" id="profileJoinDate">📅 Tham gia: Hôm nay</span>
+            <span class="profile-chip" id="profileRecipeCount">🍳 0 công thức</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabs trong trang thông tin cá nhân -->
+      <div class="auth-tabs profile-tabs">
+        <button type="button" id="tabProfileInfo" class="auth-tab active">Thông tin cá nhân</button>
+        <button type="button" id="tabProfilePassword" class="auth-tab">Đổi mật khẩu</button>
+      </div>
+
+      <!-- Form Cập nhật thông tin cá nhân -->
+      <form id="profileInfoForm" novalidate>
+        <div class="form-group">
+          <label>Chọn biểu tượng đại diện</label>
+          <div class="avatar-options" id="avatarPicker">
+            <button type="button" class="avatar-opt active" data-avatar="👤">👤</button>
+            <button type="button" class="avatar-opt" data-avatar="👨‍🍳">👨‍🍳</button>
+            <button type="button" class="avatar-opt" data-avatar="👩‍🍳">👩‍🍳</button>
+            <button type="button" class="avatar-opt" data-avatar="🧑‍🍳">🧑‍🍳</button>
+            <button type="button" class="avatar-opt" data-avatar="🍲">🍲</button>
+            <button type="button" class="avatar-opt" data-avatar="🍹">🍹</button>
+          </div>
+          <input type="hidden" id="editAvatar" value="👤">
+        </div>
+
+        <div class="form-group">
+          <label for="editUsername">Tên đăng nhập</label>
+          <input type="text" id="editUsername" class="readonly-input" readonly disabled>
+          <small>Tên đăng nhập cố định, không thể thay đổi.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="editFullName">Họ và tên *</label>
+          <input type="text" id="editFullName" placeholder="Nhập họ và tên">
+          <p class="error" id="errEditFullName"></p>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editEmail">Email</label>
+            <input type="email" id="editEmail" placeholder="VD: user@example.com">
+            <p class="error" id="errEditEmail"></p>
+          </div>
+          <div class="form-group">
+            <label for="editPhone">Số điện thoại</label>
+            <input type="tel" id="editPhone" placeholder="VD: 0901234567">
+            <p class="error" id="errEditPhone"></p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="editBio">Giới thiệu bản thân / Sở thích ẩm thực</label>
+          <textarea id="editBio" rows="3" placeholder="VD: Đam mê nấu các món ăn gia đình và làm bánh ngọt..."></textarea>
+          <p class="error" id="errEditBio"></p>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-light" data-close>Đóng</button>
+          <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+
+      <!-- Form Đổi mật khẩu -->
+      <form id="profilePasswordForm" class="hidden" novalidate>
+        <div class="form-group">
+          <label for="currentPassword">Mật khẩu hiện tại *</label>
+          <input type="password" id="currentPassword" placeholder="Nhập mật khẩu hiện tại" autocomplete="current-password">
+          <p class="error" id="errCurrentPassword"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="newPassword">Mật khẩu mới *</label>
+          <input type="password" id="newPassword" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password">
+          <p class="error" id="errNewPassword"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmNewPassword">Xác nhận mật khẩu mới *</label>
+          <input type="password" id="confirmNewPassword" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password">
+          <p class="error" id="errConfirmNewPassword"></p>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-light" data-close>Đóng</button>
+          <button type="submit" class="btn btn-primary">Đổi mật khẩu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Quản lý người dùng (Dành cho Quản trị viên) -->
+  <div id="userAdminModal" class="modal hidden">
+    <div class="modal-box admin-modal-box">
+      <button class="modal-close" data-close>&times;</button>
+      
+      <div class="admin-modal-header">
+        <h2>🛡️ Quản lý người dùng hệ thống</h2>
+        <p class="admin-subtitle">Xem danh sách, phân quyền, khóa và quản lý tài khoản thành viên.</p>
+      </div>
+
+      <!-- Thống kê nhanh người dùng -->
+      <div class="admin-stats">
+        <div class="admin-stat-card">
+          <span class="admin-stat-num" id="adminStatTotal">0</span>
+          <span class="admin-stat-label">Tổng người dùng</span>
+        </div>
+        <div class="admin-stat-card">
+          <span class="admin-stat-num admin-stat-admin" id="adminStatAdmin">0</span>
+          <span class="admin-stat-label">Quản trị viên</span>
+        </div>
+        <div class="admin-stat-card">
+          <span class="admin-stat-num admin-stat-active" id="adminStatActive">0</span>
+          <span class="admin-stat-label">Đang hoạt động</span>
+        </div>
+        <div class="admin-stat-card">
+          <span class="admin-stat-num admin-stat-blocked" id="adminStatBlocked">0</span>
+          <span class="admin-stat-label">Đã bị khóa</span>
+        </div>
+      </div>
+
+      <!-- Thanh công cụ tìm kiếm và lọc thành viên -->
+      <div class="admin-toolbar">
+        <input type="text" id="adminSearchInput" placeholder="🔍 Tìm theo họ tên, username hoặc email...">
+        <select id="adminRoleFilter">
+          <option value="">Tất cả vai trò</option>
+          <option value="admin">Quản trị viên (Admin)</option>
+          <option value="user">Thành viên (User)</option>
+        </select>
+        <select id="adminStatusFilter">
+          <option value="">Tất cả trạng thái</option>
+          <option value="active">Đang hoạt động</option>
+          <option value="blocked">Đã bị khóa</option>
+        </select>
+        <button id="btnAdminResetFilter" class="btn btn-light btn-sm">Xóa bộ lọc</button>
+      </div>
+
+      <!-- Bảng danh sách người dùng -->
+      <div class="table-responsive">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Thành viên</th>
+              <th>Username</th>
+              <th>Liên hệ</th>
+              <th>Ngày tham gia</th>
+              <th>Vai trò</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="adminUserTableBody">
+            <!-- Danh sách người dùng được render bằng JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="adminUserEmpty" class="empty hidden">
+        <div class="empty-icon">👥</div>
+        <p>Không tìm thấy người dùng nào phù hợp với bộ lọc.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thông báo -->
+  <div id="toast" class="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,308 @@
+const assert = require("node:assert/strict");
+const { spawn, spawnSync } = require("node:child_process");
+const { once } = require("node:events");
+const net = require("node:net");
+const path = require("node:path");
+const { after, before, test } = require("node:test");
+const { MongoClient } = require("mongodb");
+
+const projectRoot = path.join(__dirname, "..");
+const databaseName = "bep_nha_minh_test_" + process.pid + "_" + Date.now();
+const mongoUri = "mongodb://127.0.0.1:27017/" + databaseName;
+const jwtSecret = require("node:crypto").randomBytes(48).toString("hex");
+let mongoClient;
+let server;
+let serverOutput = "";
+let baseUrl;
+
+async function findAvailablePort() {
+  const listener = net.createServer();
+  await new Promise((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(0, "127.0.0.1", resolve);
+  });
+  const address = listener.address();
+  await new Promise((resolve, reject) => {
+    listener.close((error) => error ? reject(error) : resolve());
+  });
+  return address.port;
+}
+
+async function request(endpoint, options) {
+  const response = await fetch(baseUrl + endpoint, options);
+  const body = await response.json();
+  return { response, body };
+}
+
+async function authenticate(username, password) {
+  const { response, body } = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password })
+  });
+  assert.equal(response.status, 200, body.message);
+  return body.token;
+}
+
+before(async () => {
+  mongoClient = new MongoClient("mongodb://127.0.0.1:27017", {
+    serverSelectionTimeoutMS: 3000
+  });
+  await mongoClient.connect();
+
+  const seed = spawnSync(
+    process.execPath,
+    [path.join(projectRoot, "server", "seed-mongodb.js")],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: { ...process.env, MONGODB_URI: mongoUri, JWT_SECRET: jwtSecret }
+    }
+  );
+  assert.equal(seed.status, 0, seed.stderr || seed.stdout);
+
+  const port = await findAvailablePort();
+  baseUrl = "http://127.0.0.1:" + port;
+  server = spawn(process.execPath, ["server.js"], {
+    cwd: projectRoot,
+    env: {
+      ...process.env,
+      MONGODB_URI: mongoUri,
+      JWT_SECRET: jwtSecret,
+      CORS_ORIGIN: "https://rinn15.github.io",
+      PORT: String(port)
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  server.stdout.on("data", (chunk) => { serverOutput += chunk.toString(); });
+  server.stderr.on("data", (chunk) => { serverOutput += chunk.toString(); });
+
+  let ready = false;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (server.exitCode !== null) break;
+    try {
+      const response = await fetch(baseUrl + "/api/categories");
+      if (response.ok) {
+        ready = true;
+        break;
+      }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(ready, true, "Máy chủ kiểm thử không khởi động được: " + serverOutput);
+});
+
+after(async () => {
+  if (server && server.exitCode === null) {
+    server.kill("SIGTERM");
+    await once(server, "exit");
+  }
+  if (mongoClient) {
+    await mongoClient.db(databaseName).dropDatabase();
+    await mongoClient.close();
+  }
+});
+
+test("API accounts, authorization, recipe CRUD and data queries", async () => {
+  const allowedOrigin = await fetch(baseUrl + "/api/categories", {
+    headers: { Origin: "https://rinn15.github.io" }
+  });
+  assert.equal(allowedOrigin.headers.get("access-control-allow-origin"), "https://rinn15.github.io");
+
+  const blockedOrigin = await fetch(baseUrl + "/api/categories", {
+    headers: { Origin: "https://untrusted.example" }
+  });
+  assert.equal(blockedOrigin.headers.get("access-control-allow-origin"), null);
+
+  const categories = await request("/api/categories");
+  assert.equal(categories.response.status, 200);
+  assert.equal(categories.body.categories.length, 4);
+
+  const firstPage = await request("/api/recipes?page=1&limit=2");
+  assert.equal(firstPage.response.status, 200);
+  assert.equal(firstPage.body.total, 6);
+  assert.equal(firstPage.body.recipes.length, 2);
+  assert.equal(firstPage.body.totalPages, 3);
+
+  const search = await request("/api/recipes?keyword=ph%E1%BB%9F&limit=100");
+  assert.equal(search.body.total, 1);
+  assert.equal(search.body.recipes[0].name, "Phở bò");
+
+  const filtered = await request("/api/recipes?category=M%C3%B3n%20ch%C3%ADnh&level=Kh%C3%B3");
+  assert.equal(filtered.body.total, 1);
+  assert.equal(filtered.body.recipes[0].name, "Phở bò");
+
+  const stats = await request("/api/recipes/stats");
+  assert.deepEqual(stats.body, { total: 6, fav: 2, quick: 2, avg: 63 });
+
+  const wrongLogin = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "admin", password: "wrong-password" })
+  });
+  assert.equal(wrongLogin.response.status, 401);
+
+  const adminToken = await authenticate("admin", "admin123");
+  const userToken = await authenticate("nguyenvana", "123456");
+  const adminList = await request("/api/users", {
+    headers: { Authorization: "Bearer " + adminToken }
+  });
+  assert.equal(adminList.response.status, 200);
+  assert.equal(adminList.body.stats.total, 3);
+
+  const deniedAdminList = await request("/api/users", {
+    headers: { Authorization: "Bearer " + userToken }
+  });
+  assert.equal(deniedAdminList.response.status, 403);
+
+  const deniedEdit = await request("/api/recipes/1", {
+    method: "PUT",
+    headers: {
+      Authorization: "Bearer " + userToken,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ name: "Không được phép" })
+  });
+  assert.equal(deniedEdit.response.status, 403);
+
+  const missingAuth = await request("/api/recipes/1/favorite", { method: "PATCH" });
+  assert.equal(missingAuth.response.status, 401);
+
+  const registration = await request("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fullName: "Người kiểm thử",
+      username: "integration_user",
+      password: "test-password-123"
+    })
+  });
+  assert.equal(registration.response.status, 201);
+  assert.equal(registration.body.user.role, "user");
+  assert.equal("password" in registration.body.user, false);
+
+  const userId = registration.body.user.id;
+  const userTokenNew = registration.body.token;
+  const storedUser = await mongoClient.db(databaseName).collection("users")
+    .findOne({ id: userId });
+  assert.notEqual(storedUser.password, "test-password-123");
+  assert.match(storedUser.password, /^\$2[aby]\$/);
+
+  const invalidRecipe = await request("/api/recipes", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ name: "Sai", category: "Không có", time: -1 })
+  });
+  assert.equal(invalidRecipe.response.status, 400);
+
+  const createdRecipe = await request("/api/recipes", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      name: "Món kiểm thử",
+      category: "Món phụ",
+      level: "Dễ",
+      time: 20,
+      servings: 2,
+      ingredients: ["1 quả cà chua"],
+      steps: ["Rửa sạch"]
+    })
+  });
+  assert.equal(createdRecipe.response.status, 201);
+  const recipeId = createdRecipe.body.recipeId;
+
+  const createdRead = await request("/api/recipes/" + recipeId);
+  assert.equal(createdRead.response.status, 200);
+  assert.equal(createdRead.body.recipe.authorId, userId);
+
+  const updatedRecipe = await request("/api/recipes/" + recipeId, {
+    method: "PUT",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      name: "Món kiểm thử đã sửa",
+      category: "Món phụ",
+      level: "Trung bình",
+      time: 25,
+      servings: 3,
+      ingredients: ["2 quả cà chua"],
+      steps: ["Rửa sạch", "Thái nhỏ"]
+    })
+  });
+  assert.equal(updatedRecipe.response.status, 200);
+
+  const review = await request("/api/reviews", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ recipeId, rating: 5, comment: "Thử nghiệm thành công" })
+  });
+  assert.equal(review.response.status, 201);
+  const reviewList = await request("/api/reviews/recipe/" + recipeId);
+  assert.equal(reviewList.body.reviews.length, 1);
+
+  const invalidReview = await request("/api/reviews", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ recipeId, rating: 8, comment: "Không hợp lệ" })
+  });
+  assert.equal(invalidReview.response.status, 400);
+
+  const favorite = await request("/api/recipes/" + recipeId + "/favorite", {
+    method: "PATCH",
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(favorite.response.status, 200);
+  assert.equal(favorite.body.favorite, true);
+
+  const newPassword = await request("/api/auth/change-password", {
+    method: "PUT",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      currentPassword: "test-password-123",
+      newPassword: "test-password-456"
+    })
+  });
+  assert.equal(newPassword.response.status, 200);
+  assert.equal((await authenticate("integration_user", "test-password-456")) !== "", true);
+
+  const status = await request("/api/users/" + userId + "/status", {
+    method: "PATCH",
+    headers: { Authorization: "Bearer " + adminToken }
+  });
+  assert.equal(status.response.status, 200);
+  const blockedRequest = await request("/api/auth/me", {
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(blockedRequest.response.status, 401);
+
+  const unblocked = await request("/api/users/" + userId + "/status", {
+    method: "PATCH",
+    headers: { Authorization: "Bearer " + adminToken }
+  });
+  assert.equal(unblocked.response.status, 200);
+
+  const deletedRecipe = await request("/api/recipes/" + recipeId, {
+    method: "DELETE",
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(deletedRecipe.response.status, 200);
+  const missingRecipe = await request("/api/recipes/" + recipeId);
+  assert.equal(missingRecipe.response.status, 404);
+});
