@@ -9,6 +9,7 @@
     "migrate:sqlite": "node server/migrate-sqlite-to-mongodb.js",
     "seed": "node server/seed-mongodb.js",
     "add:demo-content": "node server/add-demo-content.js",
+    "build:netlify": "node build-netlify.js",
     "test": "node --test"
   },
   "keywords": [],

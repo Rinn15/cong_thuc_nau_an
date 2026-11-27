@@ -37,6 +37,12 @@ Workflow chỉ đóng gói frontend và Bootstrap; không đưa mã backend, `.e
 
 Gói Render miễn phí có thể tạm ngừng khi không hoạt động, nên lần truy cập đầu có thể cần chờ backend khởi động.
 
+## Triển khai Netlify + Render + MongoDB Atlas
+
+Netlify chỉ phục vụ frontend tĩnh, không chạy máy chủ Express. Hãy kết nối repository GitHub này với Netlify để Netlify dùng cấu hình trong `netlify.toml`. Cấu hình đã đặt `API_BASE_URL` mặc định là `https://bep-nha-minh-api.onrender.com`, trùng với tên dịch vụ trong `render.yaml`; nếu Render cấp URL khác, hãy ghi đè biến này trong **Site configuration → Environment variables**. Bản dựng sẽ báo lỗi rõ ràng nếu thiếu URL hợp lệ và tự đưa Bootstrap vào thư mục xuất bản.
+
+Trên Render, tạo/kích hoạt dịch vụ Blueprint từ repository này, rồi đặt `MONGODB_URI` trỏ tới MongoDB Atlas. `CORS_ORIGIN` phải chứa URL Netlify `https://dulcet-boba-8e1143.netlify.app`; `render.yaml` đã cho phép URL này và GitHub Pages. Nếu URL Netlify của bạn khác, cập nhật `CORS_ORIGIN` trên Render rồi triển khai lại backend. Trước khi kiểm tra, mở `https://bep-nha-minh-api.onrender.com/api/recipes`; API phải trả JSON. Nếu Netlify chưa kết nối repository này, kết nối repository hoặc chạy lại deploy sau khi cập nhật cấu hình.
+
 ## Kiểm thử
 
 ```bash

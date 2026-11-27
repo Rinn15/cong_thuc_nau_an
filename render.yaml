@@ -12,4 +12,4 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGIN
-        value: https://rinn15.github.io
+        value: https://rinn15.github.io,https://dulcet-boba-8e1143.netlify.app

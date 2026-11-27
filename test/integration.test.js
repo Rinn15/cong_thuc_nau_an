@@ -69,7 +69,7 @@ before(async () => {
       ...process.env,
       MONGODB_URI: mongoUri,
       JWT_SECRET: jwtSecret,
-      CORS_ORIGIN: "https://rinn15.github.io",
+      CORS_ORIGIN: "https://rinn15.github.io,https://dulcet-boba-8e1143.netlify.app",
       PORT: String(port)
     },
     stdio: ["ignore", "pipe", "pipe"]
@@ -108,6 +108,11 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
     headers: { Origin: "https://rinn15.github.io" }
   });
   assert.equal(allowedOrigin.headers.get("access-control-allow-origin"), "https://rinn15.github.io");
+
+  const netlifyOrigin = await fetch(baseUrl + "/api/categories", {
+    headers: { Origin: "https://dulcet-boba-8e1143.netlify.app" }
+  });
+  assert.equal(netlifyOrigin.headers.get("access-control-allow-origin"), "https://dulcet-boba-8e1143.netlify.app");
 
   const blockedOrigin = await fetch(baseUrl + "/api/categories", {
     headers: { Origin: "https://untrusted.example" }
