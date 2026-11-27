@@ -306,3 +306,50 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
   const missingRecipe = await request("/api/recipes/" + recipeId);
   assert.equal(missingRecipe.response.status, 404);
 });
+
+test("demo content adds only missing records and can be run repeatedly", async () => {
+  const database = mongoClient.db(databaseName);
+  const before = {
+    users: await database.collection("users").countDocuments(),
+    recipes: await database.collection("recipes").countDocuments(),
+    reviews: await database.collection("reviews").countDocuments()
+  };
+  const originalRecipe = await database.collection("recipes").findOne({ name: "Phở bò" });
+
+  function runDemoContent() {
+    return spawnSync(
+      process.execPath,
+      [path.join(projectRoot, "server", "add-demo-content.js")],
+      {
+        cwd: projectRoot,
+        encoding: "utf8",
+        env: { ...process.env, MONGODB_URI: mongoUri, JWT_SECRET: jwtSecret }
+      }
+    );
+  }
+
+  const firstRun = runDemoContent();
+  assert.equal(firstRun.status, 0, firstRun.stderr || firstRun.stdout);
+  assert.match(firstRun.stdout, /Đã thêm 10 món, 5 tài khoản DEMO và 20 đánh giá mẫu/);
+
+  const afterFirstRun = {
+    users: await database.collection("users").countDocuments(),
+    recipes: await database.collection("recipes").countDocuments(),
+    reviews: await database.collection("reviews").countDocuments()
+  };
+  assert.deepEqual(afterFirstRun, {
+    users: before.users + 5,
+    recipes: before.recipes + 10,
+    reviews: before.reviews + 20
+  });
+  assert.deepEqual(await database.collection("recipes").findOne({ name: "Phở bò" }), originalRecipe);
+
+  const secondRun = runDemoContent();
+  assert.equal(secondRun.status, 0, secondRun.stderr || secondRun.stdout);
+  assert.match(secondRun.stdout, /Đã thêm 0 món, 0 tài khoản DEMO và 0 đánh giá mẫu/);
+  assert.deepEqual({
+    users: await database.collection("users").countDocuments(),
+    recipes: await database.collection("recipes").countDocuments(),
+    reviews: await database.collection("reviews").countDocuments()
+  }, afterFirstRun);
+});

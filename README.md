@@ -17,8 +17,10 @@ Mở **http://localhost:3000**. Không mở `index.html` bằng `file://`, vì c
 
 - Có dữ liệu cũ trong `server/database.sqlite`: chạy `npm run migrate:sqlite` để sao chép sang MongoDB. Lệnh không sửa hoặc xóa file SQLite.
 - Cài mới/chưa có SQLite: chạy `npm run seed`. Lệnh chỉ nạp dữ liệu mẫu nếu các collection đang trống.
+- Muốn bổ sung nội dung vào database hiện có: chạy `npm run add:demo-content`. Lệnh chỉ thêm 10 món, 5 tài khoản DEMO và 20 đánh giá mẫu; không sửa hoặc xóa dữ liệu đang có và có thể chạy lại an toàn.
 
 Tài khoản mẫu: `admin` / `admin123`, `nguyenvana` / `123456`, `tranthib` / `123456`. Hãy đổi mật khẩu kiểm thử sau khi đăng nhập.
+Các tài khoản DEMO dùng chung mật khẩu `DemoBep123!`; tên tài khoản và nội dung đánh giá đều được ghi rõ là DEMO.
 
 ## Triển khai GitHub Pages + Render + MongoDB Atlas
 
