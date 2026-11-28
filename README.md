@@ -65,7 +65,7 @@ GitHub Pages chỉ lưu trữ frontend tĩnh. Backend Express phải chạy trê
 2. Trên Render, tạo dịch vụ mới bằng **Blueprint** từ repository này. Blueprint ở `render.yaml` tạo web service Node.js. Điền `MONGODB_URI` trong phần biến môi trường Render; `JWT_SECRET` được Render tạo ngẫu nhiên. `CORS_ORIGIN` được đặt cho `https://rinn15.github.io`.
 3. Nếu Atlas còn trống và bạn muốn dữ liệu mẫu, chạy `MONGODB_URI='URI-cua-Atlas' npm run seed` trong Terminal trên máy bạn. Chỉ thay URI trực tiếp trong Terminal, không gửi URI qua chat hoặc lưu trong Git. Cho phép IP hiện tại của máy trong Atlas Network Access trong lúc nạp dữ liệu, rồi cấu hình lại danh sách IP cho Render. Lệnh seed chỉ thêm dữ liệu vào database trống.
 4. Trong GitHub repository **Settings → Pages**, chọn nguồn **GitHub Actions**.
-5. Trong **Settings → Secrets and variables → Actions → Variables**, tạo biến `API_BASE_URL` với URL HTTPS của dịch vụ Render (ví dụ `https://bep-nha-minh-api.onrender.com`, không thêm `/api`).
+5. Trong **Settings → Secrets and variables → Actions → Variables**, tạo biến `API_BASE_URL` với URL HTTPS của dịch vụ Render (ví dụ `https://bep-nha-minh-api-bjqm.onrender.com`, không thêm `/api`).
 6. Đẩy commit lên nhánh `main` hoặc chạy workflow **Deploy frontend to GitHub Pages** ở tab **Actions**. Trang dự án sẽ ở `https://rinn15.github.io/cong_thuc_nau_an/`.
 
 Workflow chỉ đóng gói frontend và Bootstrap; không đưa mã backend, `.env` hay dữ liệu SQLite lên Pages. Atlas là database riêng, không tự sao chép dữ liệu MongoDB đang có trên máy. Nếu muốn chuyển dữ liệu hiện tại lên Atlas, cần thực hiện riêng sau khi xác nhận dữ liệu nào được phép tải lên. Nếu đổi tên miền Pages, cập nhật `CORS_ORIGIN` trong `render.yaml` và triển khai lại dịch vụ backend.
@@ -74,9 +74,9 @@ Gói Render miễn phí có thể tạm ngừng khi không hoạt động, nên 
 
 ## Triển khai Netlify + Render + MongoDB Atlas
 
-Netlify chỉ phục vụ frontend tĩnh, không chạy máy chủ Express. Hãy kết nối repository GitHub này với Netlify để Netlify dùng cấu hình trong `netlify.toml`. Cấu hình đã đặt `API_BASE_URL` mặc định là `https://bep-nha-minh-api.onrender.com`, trùng với tên dịch vụ trong `render.yaml`; nếu Render cấp URL khác, hãy ghi đè biến này trong **Site configuration → Environment variables**. Bản dựng sẽ báo lỗi rõ ràng nếu thiếu URL hợp lệ và tự đưa Bootstrap vào thư mục xuất bản.
+Netlify chỉ phục vụ frontend tĩnh, không chạy máy chủ Express. Hãy kết nối repository GitHub này với Netlify để Netlify dùng cấu hình trong `netlify.toml`. Cấu hình đã đặt `API_BASE_URL` mặc định là `https://bep-nha-minh-api-bjqm.onrender.com`, trùng với tên dịch vụ trong `render.yaml`; nếu Render cấp URL khác, hãy ghi đè biến này trong **Site configuration → Environment variables**. Bản dựng sẽ báo lỗi rõ ràng nếu thiếu URL hợp lệ và tự đưa Bootstrap vào thư mục xuất bản.
 
-Trên Render, tạo/kích hoạt dịch vụ Blueprint từ repository này, rồi đặt `MONGODB_URI` trỏ tới MongoDB Atlas. `CORS_ORIGIN` phải chứa URL Netlify `https://dulcet-boba-8e1143.netlify.app`; `render.yaml` đã cho phép URL này và GitHub Pages. Nếu URL Netlify của bạn khác, cập nhật `CORS_ORIGIN` trên Render rồi triển khai lại backend. Trước khi kiểm tra, mở `https://bep-nha-minh-api.onrender.com/api/recipes`; API phải trả JSON. Nếu Netlify chưa kết nối repository này, kết nối repository hoặc chạy lại deploy sau khi cập nhật cấu hình.
+Trên Render, tạo/kích hoạt dịch vụ Blueprint từ repository này, rồi đặt `MONGODB_URI` trỏ tới MongoDB Atlas. `CORS_ORIGIN` phải chứa URL Netlify `https://dulcet-boba-8e1143.netlify.app`; `render.yaml` đã cho phép URL này và GitHub Pages. Nếu URL Netlify của bạn khác, cập nhật `CORS_ORIGIN` trên Render rồi triển khai lại backend. Trước khi kiểm tra, mở `https://bep-nha-minh-api-bjqm.onrender.com/api/recipes`; API phải trả JSON. Nếu Netlify chưa kết nối repository này, kết nối repository hoặc chạy lại deploy sau khi cập nhật cấu hình.
 
 ## Kiểm thử
 

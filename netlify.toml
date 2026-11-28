@@ -4,4 +4,4 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  API_BASE_URL = "https://bep-nha-minh-api.onrender.com"
+  API_BASE_URL = "https://bep-nha-minh-api-bjqm.onrender.com"

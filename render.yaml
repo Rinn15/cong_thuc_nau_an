@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: bep-nha-minh-api
+    name: bep-nha-minh-api-bjqm
     runtime: node
     plan: free
     buildCommand: npm ci
