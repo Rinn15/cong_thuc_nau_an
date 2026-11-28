@@ -12,7 +12,12 @@ async function connectDatabase() {
 
   client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
   await client.connect();
-  database = client.db();
+  let dbName;
+  try {
+    const parsed = new URL(uri);
+    dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, "").split("/")[0]);
+  } catch (e) {}
+  database = client.db(dbName || "bep_nha_minh");
 
   await Promise.all([
     database.collection("users").createIndex({ username: 1 }, { unique: true }),

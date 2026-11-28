@@ -19,14 +19,14 @@
         <div class="logo">🍳 Bếp Nhà Mình</div>
         <nav class="nav-menu">
           <a href="#heroSection" class="nav-link active" id="navHome">Trang chủ</a>
-          <a href="#statsSection" class="nav-link" id="navStats">Thống kê</a>
-          <a href="#toolbarSection" class="nav-link" id="navRecipes">Công thức</a>
+          <a href="#toolbarSection" class="nav-link" id="navMyRecipes">🍳 Món của tôi</a>
+          <a href="#toolbarSection" class="nav-link" id="navSavedRecipes">🔖 Đã lưu</a>
         </nav>
       </div>
       <div class="header-actions">
         <button id="btnRandom" class="btn btn-outline">🎲 Hôm nay ăn gì?</button>
+        <button id="btnFeedback" class="btn btn-feedback">📸 Thành phẩm & Góp ý</button>
         <button id="btnAdd" class="btn btn-primary">+ Thêm công thức</button>
-        <button id="btnAdminUsers" class="btn btn-admin hidden" title="Bảng quản lý người dùng">🛡️ Quản lý người dùng</button>
         <!-- Khối tài khoản -->
         <div id="authActions" class="auth-actions">
           <button id="btnOpenAuth" class="btn btn-auth">🔑 Đăng nhập</button>
@@ -91,6 +91,12 @@
       </select>
       <label class="checkbox">
         <input type="checkbox" id="favOnly"> Chỉ món yêu thích
+      </label>
+      <label class="checkbox" id="lblMyRecipesOnly">
+        <input type="checkbox" id="myRecipesOnly"> 🍳 Món của tôi
+      </label>
+      <label class="checkbox" id="lblSavedOnly">
+        <input type="checkbox" id="savedOnly"> 🔖 Đã lưu
       </label>
       <button id="btnReset" class="btn btn-light">Xóa bộ lọc</button>
     </section>
@@ -279,6 +285,7 @@
       <div class="auth-tabs profile-tabs">
         <button type="button" id="tabProfileInfo" class="auth-tab active">Thông tin cá nhân</button>
         <button type="button" id="tabProfilePassword" class="auth-tab">Đổi mật khẩu</button>
+        <button type="button" id="tabProfileAdmin" class="auth-tab hidden">🛡️ Quản lý thành viên</button>
       </div>
 
       <!-- Form Cập nhật thông tin cá nhân -->
@@ -358,79 +365,208 @@
           <button type="submit" class="btn btn-primary">Đổi mật khẩu</button>
         </div>
       </form>
+
+      <!-- Pane: Quản lý người dùng (Tích hợp trong thông tin Quản trị viên) -->
+      <div id="profileAdminPane" class="hidden">
+        <div class="admin-modal-header" style="margin-bottom: 14px;">
+          <h3 style="font-size: 17px; margin-bottom: 2px;">🛡️ Bảng điều khiển thành viên</h3>
+          <p class="admin-subtitle" style="font-size: 12.5px;">Xem danh sách, phân quyền, khóa và quản lý tài khoản người dùng.</p>
+        </div>
+
+        <!-- Thống kê nhanh người dùng -->
+        <div class="admin-stats" style="margin-bottom: 14px;">
+          <div class="admin-stat-card">
+            <span class="admin-stat-num" id="adminStatTotal">0</span>
+            <span class="admin-stat-label">Tổng thành viên</span>
+          </div>
+          <div class="admin-stat-card">
+            <span class="admin-stat-num admin-stat-admin" id="adminStatAdmin">0</span>
+            <span class="admin-stat-label">Quản trị viên</span>
+          </div>
+          <div class="admin-stat-card">
+            <span class="admin-stat-num admin-stat-active" id="adminStatActive">0</span>
+            <span class="admin-stat-label">Đang hoạt động</span>
+          </div>
+          <div class="admin-stat-card">
+            <span class="admin-stat-num admin-stat-blocked" id="adminStatBlocked">0</span>
+            <span class="admin-stat-label">Đã bị khóa</span>
+          </div>
+        </div>
+
+        <!-- Thanh công cụ tìm kiếm và lọc thành viên -->
+        <div class="admin-toolbar" style="margin-bottom: 14px;">
+          <input type="text" id="adminSearchInput" placeholder="🔍 Tìm theo họ tên, username hoặc email...">
+          <select id="adminRoleFilter">
+            <option value="">Tất cả vai trò</option>
+            <option value="admin">Quản trị viên (Admin)</option>
+            <option value="user">Thành viên (User)</option>
+          </select>
+          <select id="adminStatusFilter">
+            <option value="">Tất cả trạng thái</option>
+            <option value="active">Đang hoạt động</option>
+            <option value="blocked">Đã bị khóa</option>
+          </select>
+          <button id="btnAdminResetFilter" class="btn btn-light btn-sm">Xóa lọc</button>
+        </div>
+
+        <!-- Bảng danh sách người dùng -->
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Thành viên</th>
+                <th>Username</th>
+                <th>Liên hệ</th>
+                <th>Ngày tham gia</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="adminUserTableBody">
+            </tbody>
+          </table>
+        </div>
+
+        <div id="adminUserEmpty" class="empty hidden">
+          <div class="empty-icon">👥</div>
+          <p>Không tìm thấy người dùng nào phù hợp với bộ lọc.</p>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Modal: Quản lý người dùng (Dành cho Quản trị viên) -->
-  <div id="userAdminModal" class="modal hidden">
-    <div class="modal-box admin-modal-box">
+  <!-- Modal: Thành phẩm & Góp ý (Feedback) -->
+  <div id="feedbackModal" class="modal hidden">
+    <div class="modal-box feedback-modal-box">
       <button class="modal-close" data-close>&times;</button>
-      
-      <div class="admin-modal-header">
-        <h2>🛡️ Quản lý người dùng hệ thống</h2>
-        <p class="admin-subtitle">Xem danh sách, phân quyền, khóa và quản lý tài khoản thành viên.</p>
+      <div class="feedback-modal-header">
+        <h2>📸 Chia sẻ thành phẩm & Góp ý</h2>
+        <p class="subtitle">Khoe món bạn đã nấu, chia sẻ bí quyết hoặc biến tấu công thức cho cộng đồng Bếp Nhà Mình!</p>
       </div>
 
-      <!-- Thống kê nhanh người dùng -->
-      <div class="admin-stats">
-        <div class="admin-stat-card">
-          <span class="admin-stat-num" id="adminStatTotal">0</span>
-          <span class="admin-stat-label">Tổng người dùng</span>
-        </div>
-        <div class="admin-stat-card">
-          <span class="admin-stat-num admin-stat-admin" id="adminStatAdmin">0</span>
-          <span class="admin-stat-label">Quản trị viên</span>
-        </div>
-        <div class="admin-stat-card">
-          <span class="admin-stat-num admin-stat-active" id="adminStatActive">0</span>
-          <span class="admin-stat-label">Đang hoạt động</span>
-        </div>
-        <div class="admin-stat-card">
-          <span class="admin-stat-num admin-stat-blocked" id="adminStatBlocked">0</span>
-          <span class="admin-stat-label">Đã bị khóa</span>
-        </div>
+      <!-- Tabs chuyển đổi -->
+      <div class="feedback-tabs">
+        <button type="button" id="tabSubmitFeedback" class="feedback-tab active">📤 Khoe thành phẩm & Góp ý</button>
+        <button type="button" id="tabCommunityFeedback" class="feedback-tab">🌟 Thành phẩm từ cộng đồng</button>
       </div>
 
-      <!-- Thanh công cụ tìm kiếm và lọc thành viên -->
-      <div class="admin-toolbar">
-        <input type="text" id="adminSearchInput" placeholder="🔍 Tìm theo họ tên, username hoặc email...">
-        <select id="adminRoleFilter">
-          <option value="">Tất cả vai trò</option>
-          <option value="admin">Quản trị viên (Admin)</option>
-          <option value="user">Thành viên (User)</option>
-        </select>
-        <select id="adminStatusFilter">
-          <option value="">Tất cả trạng thái</option>
-          <option value="active">Đang hoạt động</option>
-          <option value="blocked">Đã bị khóa</option>
-        </select>
-        <button id="btnAdminResetFilter" class="btn btn-light btn-sm">Xóa bộ lọc</button>
+      <!-- Tab 1: Form Gửi Thành Phẩm & Góp Ý -->
+      <div id="feedbackSubmitPane">
+        <form id="formFeedback" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="fbRecipeSelect">Món bạn đã làm</label>
+              <select id="fbRecipeSelect">
+                <option value="">-- Chọn món đã có trên web --</option>
+                <option value="custom">✨ Món tự sáng tạo / Biến tấu mới</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="fbRecipeName">Tên món thành phẩm *</label>
+              <input type="text" id="fbRecipeName" placeholder="VD: Sườn xào chua ngọt, Phở gà...">
+              <p class="error" id="errFbRecipeName"></p>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Biểu tượng thành phẩm</label>
+              <div class="dish-icon-picker" id="dishIconPicker">
+                <span class="dish-icon-opt active" data-icon="🍲">🍲</span>
+                <span class="dish-icon-opt" data-icon="🥘">🥘</span>
+                <span class="dish-icon-opt" data-icon="🥩">🥩</span>
+                <span class="dish-icon-opt" data-icon="🍗">🍗</span>
+                <span class="dish-icon-opt" data-icon="🍜">🍜</span>
+                <span class="dish-icon-opt" data-icon="🥗">🥗</span>
+                <span class="dish-icon-opt" data-icon="🍰">🍰</span>
+                <span class="dish-icon-opt" data-icon="🍮">🍮</span>
+                <span class="dish-icon-opt" data-icon="🍹">🍹</span>
+                <span class="dish-icon-opt" data-icon="🥟">🥟</span>
+              </div>
+              <input type="hidden" id="fbDishIcon" value="🍲">
+            </div>
+
+            <div class="form-group">
+              <label>Đánh giá độ ưng ý</label>
+              <div class="star-picker" id="fbStarPicker">
+                <span class="star-opt active" data-rating="1">★</span>
+                <span class="star-opt active" data-rating="2">★</span>
+                <span class="star-opt active" data-rating="3">★</span>
+                <span class="star-opt active" data-rating="4">★</span>
+                <span class="star-opt active" data-rating="5">★</span>
+              </div>
+              <input type="hidden" id="fbRatingVal" value="5">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="fbComment">Cảm nhận & Lời góp ý của bạn *</label>
+            <textarea id="fbComment" rows="3" placeholder="Món ăn khi làm xong thế nào? Nước sốt có đậm đà, thịt có mềm ngọt không? Cả nhà nhận xét ra sao?"></textarea>
+            <p class="error" id="errFbComment"></p>
+          </div>
+
+          <div class="form-group">
+            <label for="fbTips">Bí quyết & Mẹo nấu của bạn <small>(nếu có)</small></label>
+            <textarea id="fbTips" rows="2" placeholder="VD: Hãy chần thịt qua nước gừng, thêm 1 thìa mật ong giúp sốt bóng đẹp hơn, canh lửa vừa..."></textarea>
+          </div>
+
+          <!-- Tùy chọn: Đăng thành một công thức mới lên trang chủ -->
+          <div class="fb-recipe-toggle-box">
+            <label class="fb-checkbox-label">
+              <input type="checkbox" id="fbPublishAsRecipe">
+              <span>Đồng thời đăng thành một công thức mới trên Bếp Nhà Mình!</span>
+            </label>
+          </div>
+
+          <!-- Vùng nhập công thức bổ sung (chỉ hiện khi tích checkbox trên) -->
+          <div id="fbRecipeExtraFields" class="fb-extra-fields hidden">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fbCategory">Danh mục</label>
+                <select id="fbCategory">
+                  <option value="1">Món chính</option>
+                  <option value="2">Món phụ</option>
+                  <option value="3">Tráng miệng</option>
+                  <option value="4">Đồ uống</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="fbTime">Thời gian (phút)</label>
+                <input type="number" id="fbTime" value="30" min="5">
+              </div>
+              <div class="form-group">
+                <label for="fbServings">Khẩu phần (người)</label>
+                <input type="number" id="fbServings" value="4" min="1">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="fbIngredients">Nguyên liệu <small>(mỗi dòng 1 nguyên liệu)</small></label>
+              <textarea id="fbIngredients" rows="3" placeholder="500 g sườn heo&#10;2 muỗng nước mắm"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="fbSteps">Các bước nấu <small>(mỗi dòng 1 bước)</small></label>
+              <textarea id="fbSteps" rows="3" placeholder="Sơ chế sạch nguyên liệu&#10;Tiến hành nấu trên lửa vừa"></textarea>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-light" data-close>Đóng</button>
+            <button type="submit" class="btn btn-primary">🚀 Gửi thành phẩm ngay</button>
+          </div>
+        </form>
       </div>
 
-      <!-- Bảng danh sách người dùng -->
-      <div class="table-responsive">
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Thành viên</th>
-              <th>Username</th>
-              <th>Liên hệ</th>
-              <th>Ngày tham gia</th>
-              <th>Vai trò</th>
-              <th>Trạng thái</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="adminUserTableBody">
-            <!-- Danh sách người dùng được render bằng JavaScript -->
-          </tbody>
-        </table>
-      </div>
-
-      <div id="adminUserEmpty" class="empty hidden">
-        <div class="empty-icon">👥</div>
-        <p>Không tìm thấy người dùng nào phù hợp với bộ lọc.</p>
+      <!-- Tab 2: Danh sách thành phẩm & feedback cộng đồng -->
+      <div id="feedbackCommunityPane" class="hidden">
+        <div class="community-feedback-header">
+          <p>Những món ăn và cảm nhận được cộng đồng yêu bếp thực hiện:</p>
+          <button id="btnRefreshCommunity" class="btn btn-light btn-sm">🔄 Tải lại</button>
+        </div>
+        <div id="communityFeedbacksContainer" class="community-grid">
+          <div class="loading-spinner">Đang tải thành phẩm cộng đồng...</div>
+        </div>
       </div>
     </div>
   </div>

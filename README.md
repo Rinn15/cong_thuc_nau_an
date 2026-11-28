@@ -19,8 +19,43 @@ Mở **http://localhost:3000**. Không mở `index.html` bằng `file://`, vì c
 - Cài mới/chưa có SQLite: chạy `npm run seed`. Lệnh chỉ nạp dữ liệu mẫu nếu các collection đang trống.
 - Muốn bổ sung nội dung vào database hiện có: chạy `npm run add:demo-content`. Lệnh chỉ thêm 10 món, 5 tài khoản DEMO và 20 đánh giá mẫu; không sửa hoặc xóa dữ liệu đang có và có thể chạy lại an toàn.
 
-Tài khoản mẫu: `admin` / `admin123`, `nguyenvana` / `123456`, `tranthib` / `123456`. Hãy đổi mật khẩu kiểm thử sau khi đăng nhập.
-Các tài khoản DEMO dùng chung mật khẩu `DemoBep123!`; tên tài khoản và nội dung đánh giá đều được ghi rõ là DEMO.
+## 👤 Danh sách tài khoản người dùng
+
+Hệ thống đã cập nhật toàn bộ tên người dùng thành các tên phổ biến, quen thuộc tại Việt Nam:
+
+| Vai trò | Tên đăng nhập (Username) | Họ và tên | Mật khẩu mặc định |
+|---|---|---|---|
+| Admin | `admin` | Quản trị viên | `admin123` |
+| Thành viên | `nguyenvana` | Nguyễn Văn An | `123456` |
+| Thành viên | `tranthib` | Trần Thị Bình | `123456` |
+| Thành viên | `nguyenminhtuan` | Nguyễn Minh Tuấn | `123456` |
+| Thành viên | `lethithuha` | Lê Thị Thu Hà | `123456` |
+| Thành viên | `tranhoangnam` | Trần Hoàng Nam | `123456` |
+| Thành viên | `phamthanhhuong` | Phạm Thanh Hương | `123456` |
+| Thành viên | `dangquanghuy` | Đặng Quang Huy | `123456` |
+| Thành viên | `vuthimai` | Vũ Thị Mai | `123456` |
+| Thành viên | `buiducthang` | Bùi Đức Thắng | `123456` |
+| Thành viên | `hoangphuongthao` | Hoàng Phương Thảo | `123456` |
+| Thành viên | `nguyenthanhlong` | Nguyễn Thành Long | `123456` |
+| Thành viên | `doanthimy` | Đoàn Thị Mỹ | `123456` |
+
+---
+
+## 🌟 Các tính năng nổi bật mới
+
+1. **🍳 Công thức của tôi (My Recipes)**:
+   - Truy cập nhanh qua menu **🍳 Món của tôi** trên thanh điều hướng hoặc bộ lọc toolbar.
+   - Hiển thị danh sách các món ăn do chính tài khoản của bạn tạo hoặc lưu về.
+   - Hiển thị đầy đủ: Tên món, biểu tượng/hình ảnh, thời gian nấu, khẩu phần (số người ăn), độ khó, nguyên liệu và các bước làm.
+
+2. **📸 Thành phẩm & Góp ý từ cộng đồng (Community Cooksnap)**:
+   - Bấm nút **📸 Thành phẩm & Góp ý** trên đầu trang.
+   - Khi xem các feedback thành phẩm của cộng đồng: hiển thị trực tiếp hình ảnh/icon món, thời gian, số người ăn, các thành phần nguyên liệu và các bước nấu.
+   - Có nút **"📖 Xem công thức đầy đủ"** để mở chi tiết món ăn.
+
+3. **💾 Lưu thành công thức của tôi (Sao chép công thức)**:
+   - Khi xem bất kỳ công thức hay feedback nào của người khác, bạn có thể bấm **"💾 Lưu thành công thức của tôi"**.
+   - Hệ thống tự động nhân bản công thức đó vào sổ tay cá nhân mang tên bạn, cho phép bạn tự do chỉnh sửa gia vị, các bước theo khẩu vị riêng!
 
 ## Triển khai GitHub Pages + Render + MongoDB Atlas
 

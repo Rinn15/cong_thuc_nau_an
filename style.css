@@ -132,9 +132,9 @@ body {
 
 .header-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 /* ===== Hero ===== */
@@ -682,7 +682,35 @@ textarea:focus {
 
 /* ===== Quản lý tài khoản (Profile Modal) ===== */
 .profile-box {
-  max-width: 500px;
+  max-width: 520px;
+  transition: max-width 0.25s ease;
+}
+
+.profile-box.admin-mode {
+  max-width: 880px;
+}
+
+.btn-save-recipe {
+  background: #f59e0b;
+  color: #fff;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-save-recipe:hover {
+  background: #d97706;
+}
+
+.btn-save-recipe.saved {
+  background: #10b981;
 }
 
 .profile-header-summary {
@@ -1096,6 +1124,299 @@ textarea:focus {
   font-size: 11px;
   color: var(--muted);
   margin-top: 4px;
+}
+
+/* ===== Nút Feedback ===== */
+.btn-feedback {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  border: none;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
+}
+
+.btn-feedback:hover {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  transform: translateY(-1px);
+}
+
+/* ===== Feedback Modal ===== */
+.feedback-modal-box {
+  max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.feedback-modal-header {
+  margin-bottom: 16px;
+}
+
+.feedback-modal-header h2 {
+  font-size: 20px;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.feedback-modal-header .subtitle {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.feedback-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.feedback-tab {
+  background: none;
+  border: none;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  position: relative;
+  transition: 0.2s;
+}
+
+.feedback-tab:hover {
+  color: var(--text);
+}
+
+.feedback-tab.active {
+  color: var(--primary);
+}
+
+.feedback-tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--primary);
+  border-radius: 2px 2px 0 0;
+}
+
+/* Picker biểu tượng món ăn */
+.dish-icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dish-icon-opt {
+  font-size: 22px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.dish-icon-opt:hover {
+  transform: scale(1.15);
+  border-color: var(--primary);
+}
+
+.dish-icon-opt.active {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.4);
+}
+
+/* Extra fields for creating recipe */
+.fb-recipe-toggle-box {
+  background: #fffbeb;
+  border: 1px dashed #fcd34d;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+
+.fb-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #92400e;
+  cursor: pointer;
+}
+
+.fb-checkbox-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.fb-extra-fields {
+  background: #fafaf9;
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+
+/* Community Feedback Grid */
+.community-feedback-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.community-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  max-height: 550px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.community-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.community-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.community-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.community-user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.community-avatar {
+  font-size: 24px;
+}
+
+.community-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.community-date {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.community-dish-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fef3c7;
+  color: #92400e;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.community-comment {
+  font-size: 13.5px;
+  color: var(--text);
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+.community-tips {
+  background: #f0fdf4;
+  border-left: 3px solid #22c55e;
+  padding: 8px 12px;
+  border-radius: 0 8px 8px 0;
+  font-size: 12.5px;
+  color: #166534;
+  margin-top: 6px;
+}
+
+.community-tips strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* Box chi tiết công thức trong thẻ feedback */
+.community-recipe-preview {
+  background: #fdfaf7;
+  border: 1px solid #f2e6dc;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.community-recipe-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: #78350f;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+
+.community-recipe-preview h5 {
+  font-size: 13px;
+  color: var(--text);
+  margin: 6px 0 2px 0;
+  font-weight: 700;
+}
+
+.community-recipe-preview ul, .community-recipe-preview ol {
+  padding-left: 18px;
+  margin-bottom: 6px;
+  color: #57463f;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.community-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  flex-wrap: wrap;
+}
+
+.btn-clone-recipe {
+  background: #10b981;
+  color: #fff;
+  border: none;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-clone-recipe:hover {
+  background: #059669;
 }
 
 /* ===== Footer ===== */

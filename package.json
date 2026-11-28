@@ -10,7 +10,7 @@
     "migrate:local-data": "node server/migrate-local-data.js",
     "seed": "node server/seed-mongodb.js",
     "add:demo-content": "node server/add-demo-content.js",
-    "build:netlify": "node build-netlify.js",
+    "add:users": "node server/add-virtual-users.js",
     "test": "node --test"
   },
   "keywords": [],

@@ -19,10 +19,7 @@ function readMongoAddress(uri, variableName) {
     throw new Error(variableName + " phải dùng giao thức MongoDB.");
   }
 
-  const databaseName = decodeURIComponent(parsed.pathname.replace(/^\/+/, "").split("/")[0]);
-  if (!databaseName) {
-    throw new Error(variableName + " cần có tên database trong URI.");
-  }
+  const databaseName = decodeURIComponent(parsed.pathname.replace(/^\/+/, "").split("/")[0]) || "bep_nha_minh";
 
   return {
     host: parsed.hostname.toLowerCase(),

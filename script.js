@@ -81,6 +81,8 @@ async function apiCall(endpoint, method, body) {
 
 // ================== ĐỌC DỮ LIỆU TỪ BACKEND ==================
 async function loadData() {
+  var myOnly = $("myRecipesOnly") && $("myRecipesOnly").checked;
+  var savedOnly = $("savedOnly") && $("savedOnly").checked;
   var params = new URLSearchParams({
     keyword: $("searchInput").value.trim(),
     category: $("filterCategory").value,
@@ -88,6 +90,14 @@ async function loadData() {
     sort: $("sortSelect").value,
     favOnly: String($("favOnly").checked)
   });
+
+  if (myOnly && currentUser) {
+    params.set("authorId", currentUser.id);
+  }
+  if (savedOnly && currentUser) {
+    params.set("savedUserId", currentUser.id);
+  }
+
   var results = await Promise.all([
     apiCall("/recipes?" + params.toString()),
     apiCall("/recipes/stats")
@@ -158,6 +168,11 @@ function render() {
         '<button class="delete" data-action="delete" data-id="' + r.id + '">🗑 Xóa</button>'
       : "";
 
+    var isMine = currentUser && (currentUser.id === r.authorId);
+    var authorLabel = isMine
+      ? '<span style="background:#e0f2fe; color:#0369a1; font-size:11px; padding:2px 8px; border-radius:10px; font-weight:600;">Của bạn</span>'
+      : (r.author ? '<span style="color:var(--muted); font-size:11px;">👤 ' + escapeHtml(r.author) + '</span>' : '');
+
     html +=
       '<article class="card">' +
         '<div class="card-top">' + (ICONS[r.category] || "🍽️") +
@@ -165,7 +180,10 @@ function render() {
         "</div>" +
         '<div class="card-body">' +
           "<h3>" + escapeHtml(r.name) + "</h3>" +
-          '<span class="badge">' + escapeHtml(r.category) + "</span>" +
+          '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">' +
+            '<span class="badge">' + escapeHtml(r.category) + "</span>" +
+            authorLabel +
+          '</div>' +
           '<div class="meta">' +
             "<span>⏱ " + r.time + " phút</span>" +
             "<span>👥 " + r.servings + " người</span>" +
@@ -173,7 +191,7 @@ function render() {
           "</div>" +
         "</div>" +
         '<div class="card-actions">' +
-          '<button data-action="view" data-id="' + r.id + '">👁 Xem</button>' +
+          '<button data-action="view" data-id="' + r.id + '">👁 Xem chi tiết</button>' +
           manageButtons +
         "</div>" +
       "</article>";
@@ -446,6 +464,18 @@ function renderDetail() {
     });
   }
 
+  var isMyRecipe = currentUser && (r.authorId === currentUser.id);
+  var isSaved = currentUser && Array.isArray(currentUser.savedRecipeIds) && currentUser.savedRecipeIds.includes(r.id);
+  var actionButtonsHtml =
+    '<div class="detail-actions-bar" style="margin: 10px 0 16px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">' +
+      (isMyRecipe
+        ? '<span class="badge" style="background:#e0f2fe; color:#0369a1; padding:6px 12px; border-radius:8px; font-weight:600;">✨ Công thức của bạn</span>'
+        : ('<button type="button" id="btnSaveThisRecipe" class="btn btn-save-recipe ' + (isSaved ? 'saved' : '') + '">' +
+            (isSaved ? '✅ Đã lưu vào mục "Đã lưu"' : '🔖 Lưu vào "Đã lưu"') +
+           '</button>' +
+           '<button type="button" id="btnCloneThisRecipe" class="btn btn-clone-recipe" title="Tạo bản sao chỉnh sửa thành món của bạn">📋 Tạo bản sao riêng</button>')) +
+    '</div>';
+
   $("detailContent").innerHTML =
     '<div class="detail">' +
       '<div class="detail-icon">' + (ICONS[r.category] || "🍽️") + "</div>" +
@@ -457,6 +487,7 @@ function renderDetail() {
         (avgRating > 0 ? "<span>⭐ " + avgRating + " (" + recipeReviews.length + " đánh giá)</span>" : "") +
         (r.author ? "<span>👤 " + escapeHtml(r.author) + "</span>" : "") +
       "</div>" +
+      actionButtonsHtml +
       '<div class="servings-box">' +
         "<span>👥 Số người ăn:</span>" +
         '<button id="btnMinus">−</button>' +
@@ -468,8 +499,6 @@ function renderDetail() {
       "<h4>👩‍🍳 Các bước làm</h4>" +
       '<p class="hint">Bấm vào từng bước để đánh dấu đã làm xong.</p>' +
       '<ol class="step-list" id="stepList">' + stepsHtml + "</ol>" +
-
-      // Khối Đánh giá & Bình luận (Reviews)
       '<div class="reviews-section">' +
         "<h4>⭐ Đánh giá & Bình luận (" + recipeReviews.length + ")</h4>" +
         '<form id="reviewForm" class="review-form">' +
@@ -491,6 +520,20 @@ function renderDetail() {
         '<div class="review-list">' + reviewsHtml + "</div>" +
       '</div>' +
     "</div>";
+
+  var btnSave = $("btnSaveThisRecipe");
+  if (btnSave) {
+    btnSave.onclick = function () {
+      toggleSaveRecipe(r.id);
+    };
+  }
+
+  var btnClone = $("btnCloneThisRecipe");
+  if (btnClone) {
+    btnClone.onclick = function () {
+      cloneRecipeToMyCookbook(r.id);
+    };
+  }
 
   $("btnMinus").onclick = function () {
     if (detailServings > 1) { detailServings--; renderDetail(); }
@@ -798,18 +841,38 @@ function clearProfileErrors() {
 
 function switchProfileTab(tab) {
   clearProfileErrors();
+  var box = document.querySelector(".profile-box");
+  var tabInfo = $("tabProfileInfo");
+  var tabPass = $("tabProfilePassword");
+  var tabAdmin = $("tabProfileAdmin");
+  var paneInfo = $("profileInfoForm");
+  var panePass = $("profilePasswordForm");
+  var paneAdmin = $("profileAdminPane");
+
+  tabInfo.classList.remove("active");
+  tabPass.classList.remove("active");
+  if (tabAdmin) tabAdmin.classList.remove("active");
+
+  paneInfo.classList.add("hidden");
+  panePass.classList.add("hidden");
+  if (paneAdmin) paneAdmin.classList.add("hidden");
+  if (box) box.classList.remove("admin-mode");
+
   if (tab === "info") {
-    $("tabProfileInfo").classList.add("active");
-    $("tabProfilePassword").classList.remove("active");
-    $("profileInfoForm").classList.remove("hidden");
-    $("profilePasswordForm").classList.add("hidden");
+    tabInfo.classList.add("active");
+    paneInfo.classList.remove("hidden");
     $("editFullName").focus();
-  } else {
-    $("tabProfileInfo").classList.remove("active");
-    $("tabProfilePassword").classList.add("active");
-    $("profileInfoForm").classList.add("hidden");
-    $("profilePasswordForm").classList.remove("hidden");
+  } else if (tab === "password") {
+    tabPass.classList.add("active");
+    panePass.classList.remove("hidden");
     $("currentPassword").focus();
+  } else if (tab === "admin") {
+    if (tabAdmin) tabAdmin.classList.add("active");
+    if (paneAdmin) paneAdmin.classList.remove("hidden");
+    if (box) box.classList.add("admin-mode");
+    reloadAdminUsers().catch(function (err) {
+      showToast("Không thể tải danh sách người dùng: " + err.message, true);
+    });
   }
 }
 
@@ -875,6 +938,11 @@ async function openProfileModal() {
 
   // Reset form đổi mật khẩu
   $("profilePasswordForm").reset();
+
+  var tabAdmin = $("tabProfileAdmin");
+  if (tabAdmin) {
+    tabAdmin.classList.toggle("hidden", !(user && user.role === "admin"));
+  }
 
   openModal("profileModal");
 }
@@ -1015,6 +1083,11 @@ $("tabProfileInfo").addEventListener("click", function () {
 $("tabProfilePassword").addEventListener("click", function () {
   switchProfileTab("password");
 });
+if ($("tabProfileAdmin")) {
+  $("tabProfileAdmin").addEventListener("click", function () {
+    switchProfileTab("admin");
+  });
+}
 $("profileInfoForm").addEventListener("submit", handleUpdateProfile);
 $("profilePasswordForm").addEventListener("submit", handleChangePassword);
 
@@ -1031,24 +1104,7 @@ async function reloadAdminUsers() {
   renderAdminUsers();
 }
 
-async function openAdminUserModal() {
-  if (!currentUser || currentUser.role !== "admin") {
-    showToast("Chỉ Quản trị viên (Admin) mới có quyền truy cập!", true);
-    return;
-  }
-  $("adminSearchInput").value = "";
-  $("adminRoleFilter").value = "";
-  $("adminStatusFilter").value = "";
-
-  try {
-    await reloadAdminUsers();
-  } catch (err) {
-    showToast("Không thể tải danh sách người dùng: " + err.message, true);
-    return;
-  }
-
-  openModal("userAdminModal");
-}
+// openAdminUserModal: now handled via profile modal tab (switchProfileTab("admin"))
 
 function renderAdminUsers() {
   var users = adminUsers;
@@ -1204,8 +1260,7 @@ async function handleAdminUserAction(e) {
   }
 }
 
-// Sự kiện Quản trị người dùng (Admin)
-$("btnAdminUsers").addEventListener("click", openAdminUserModal);
+// Sự kiện Quản trị người dùng (Admin) - tích hợp vào profile modal tab 3
 $("adminSearchInput").addEventListener("input", renderAdminUsers);
 $("adminRoleFilter").addEventListener("change", renderAdminUsers);
 $("adminStatusFilter").addEventListener("change", renderAdminUsers);
@@ -1224,6 +1279,12 @@ function resetFilters() {
   $("filterLevel").value = "";
   $("sortSelect").value = "newest";
   $("favOnly").checked = false;
+  if ($("myRecipesOnly")) $("myRecipesOnly").checked = false;
+  if ($("savedOnly")) $("savedOnly").checked = false;
+  document.querySelectorAll(".nav-link").forEach(function (link) {
+    link.classList.remove("active");
+  });
+  if ($("navHome")) $("navHome").classList.add("active");
   loadData().catch(function (err) {
     showToast("Không thể tải công thức: " + err.message, true);
   });
@@ -1249,18 +1310,97 @@ $("filterLevel").addEventListener("change", handleFilterInput);
 $("sortSelect").addEventListener("change", handleFilterInput);
 $("favOnly").addEventListener("change", handleFilterInput);
 
+if ($("myRecipesOnly")) {
+  $("myRecipesOnly").addEventListener("change", function () {
+    if (this.checked && !currentUser) {
+      this.checked = false;
+      showToast("Vui lòng đăng nhập để xem công thức của bạn!", true);
+      openAuthModal("login");
+      return;
+    }
+    if (this.checked && $("savedOnly")) {
+      $("savedOnly").checked = false;
+    }
+    handleFilterInput();
+  });
+}
+
+if ($("savedOnly")) {
+  $("savedOnly").addEventListener("change", function () {
+    if (this.checked && !currentUser) {
+      this.checked = false;
+      showToast("Vui lòng đăng nhập để xem các món đã lưu!", true);
+      openAuthModal("login");
+      return;
+    }
+    if (this.checked && $("myRecipesOnly")) {
+      $("myRecipesOnly").checked = false;
+    }
+    handleFilterInput();
+  });
+}
+
 // Sự kiện thanh điều hướng (Navbar Links)
-["navHome", "navStats", "navRecipes"].forEach(function (navId) {
-  var el = $(navId);
-  if (el) {
-    el.addEventListener("click", function () {
-      document.querySelectorAll(".nav-link").forEach(function (link) {
-        link.classList.remove("active");
-      });
-      el.classList.add("active");
+var navHome = $("navHome");
+if (navHome) {
+  navHome.addEventListener("click", function (e) {
+    document.querySelectorAll(".nav-link").forEach(function (link) {
+      link.classList.remove("active");
     });
-  }
-});
+    navHome.classList.add("active");
+    resetFilters();
+  });
+}
+
+var navMy = $("navMyRecipes");
+if (navMy) {
+  navMy.addEventListener("click", function (e) {
+    e.preventDefault();
+    if (!currentUser) {
+      showToast("Vui lòng đăng nhập để xem công thức của bạn!", true);
+      openAuthModal("login");
+      return;
+    }
+    document.querySelectorAll(".nav-link").forEach(function (link) {
+      link.classList.remove("active");
+    });
+    navMy.classList.add("active");
+    if ($("myRecipesOnly")) $("myRecipesOnly").checked = true;
+    if ($("savedOnly")) $("savedOnly").checked = false;
+    $("favOnly").checked = false;
+    $("filterCategory").value = "";
+    $("filterLevel").value = "";
+    loadData().catch(function (err) {
+      showToast("Không thể tải công thức: " + err.message, true);
+    });
+    $("toolbarSection").scrollIntoView({ behavior: "smooth" });
+  });
+}
+
+var navSaved = $("navSavedRecipes");
+if (navSaved) {
+  navSaved.addEventListener("click", function (e) {
+    e.preventDefault();
+    if (!currentUser) {
+      showToast("Vui lòng đăng nhập để xem các món đã lưu!", true);
+      openAuthModal("login");
+      return;
+    }
+    document.querySelectorAll(".nav-link").forEach(function (link) {
+      link.classList.remove("active");
+    });
+    navSaved.classList.add("active");
+    if ($("savedOnly")) $("savedOnly").checked = true;
+    if ($("myRecipesOnly")) $("myRecipesOnly").checked = false;
+    $("favOnly").checked = false;
+    $("filterCategory").value = "";
+    $("filterLevel").value = "";
+    loadData().catch(function (err) {
+      showToast("Không thể tải danh sách đã lưu: " + err.message, true);
+    });
+    $("toolbarSection").scrollIntoView({ behavior: "smooth" });
+  });
+}
 
 // Các nút trên thẻ món ăn (dùng chung 1 sự kiện)
 $("recipeList").addEventListener("click", function (e) {
@@ -1282,6 +1422,373 @@ $("detailContent").addEventListener("click", function (e) {
   }
 });
 
+// ================== THÀNH PHẨM & GÓP Ý (FEEDBACK) ==================
+var selectedFbRating = 5;
+var selectedFbDishIcon = "🍲";
+
+function openFeedbackModal(activeTab) {
+  var select = $("fbRecipeSelect");
+  if (select) {
+    select.innerHTML =
+      '<option value="">-- Chọn món đã có trên web --</option>' +
+      '<option value="custom">✨ Món tự sáng tạo / Biến tấu mới</option>';
+    recipes.forEach(function (r) {
+      var opt = document.createElement("option");
+      opt.value = r.id;
+      opt.textContent = (ICONS[r.category] || "🍽️") + " " + r.name;
+      select.appendChild(opt);
+    });
+  }
+
+  clearFeedbackErrors();
+  switchFeedbackTab(activeTab || "submit");
+  openModal("feedbackModal");
+
+  if (activeTab === "community") {
+    loadCommunityFeedbacks();
+  }
+}
+
+function clearFeedbackErrors() {
+  var errName = $("errFbRecipeName");
+  var errComment = $("errFbComment");
+  if (errName) errName.textContent = "";
+  if (errComment) errComment.textContent = "";
+}
+
+function switchFeedbackTab(tab) {
+  var isSubmit = tab === "submit";
+  $("tabSubmitFeedback").classList.toggle("active", isSubmit);
+  $("tabCommunityFeedback").classList.toggle("active", !isSubmit);
+  $("feedbackSubmitPane").classList.toggle("hidden", !isSubmit);
+  $("feedbackCommunityPane").classList.toggle("hidden", isSubmit);
+  if (!isSubmit) {
+    loadCommunityFeedbacks();
+  }
+}
+
+async function loadCommunityFeedbacks() {
+  var container = $("communityFeedbacksContainer");
+  if (!container) return;
+  container.innerHTML = '<div class="loading-spinner">Đang tải thành phẩm cộng đồng...</div>';
+
+  try {
+    var res = await apiCall("/reviews/community");
+    var list = res && res.communityReviews ? res.communityReviews : [];
+
+    if (list.length === 0) {
+      container.innerHTML =
+        '<div style="text-align:center; padding:30px; color:var(--muted);">' +
+          '<div style="font-size:36px; margin-bottom:8px;">🍲</div>' +
+          '<p>Chưa có thành phẩm nào được chia sẻ. Hãy là người đầu tiên khoe món bạn làm!</p>' +
+        '</div>';
+      return;
+    }
+
+    var html = "";
+    list.forEach(function (item) {
+      var stars = "★".repeat(item.rating || 5) + "☆".repeat(5 - (item.rating || 5));
+      var timeStr = "Mới đây";
+      if (item.createdAt) {
+        try {
+          timeStr = new Date(item.createdAt).toLocaleDateString("vi-VN");
+        } catch (e) {}
+      }
+
+      var recipeInfo = item.recipe || findRecipe(item.recipeId);
+      var recipePreviewHtml = "";
+      var cardActionsHtml = "";
+
+      if (recipeInfo) {
+        var ings = recipeInfo.ingredients || [];
+        var steps = recipeInfo.steps || [];
+
+        var topIngsHtml = ings.slice(0, 3).map(function (ing) {
+          return "<li>" + escapeHtml(ing) + "</li>";
+        }).join("");
+        if (ings.length > 3) {
+          topIngsHtml += "<li>...và " + (ings.length - 3) + " nguyên liệu khác</li>";
+        }
+
+        var topStepsHtml = steps.slice(0, 2).map(function (st) {
+          return "<li>" + escapeHtml(st) + "</li>";
+        }).join("");
+        if (steps.length > 2) {
+          topStepsHtml += "<li>...xem tiếp trong công thức đầy đủ</li>";
+        }
+
+        recipePreviewHtml =
+          '<div class="community-recipe-preview">' +
+            '<div class="community-recipe-meta">' +
+              '<span>⏱ ' + (recipeInfo.time || 30) + ' phút</span>' +
+              '<span>👥 ' + (recipeInfo.servings || 4) + ' người ăn</span>' +
+              '<span>📊 ' + (recipeInfo.level || "Dễ") + '</span>' +
+            '</div>' +
+            '<h5>🧂 Thành phần nguyên liệu:</h5>' +
+            '<ul>' + topIngsHtml + '</ul>' +
+            '<h5>👩‍🍳 Cách nấu (Tóm tắt):</h5>' +
+            '<ol>' + topStepsHtml + '</ol>' +
+          '</div>';
+
+        var isSaved = currentUser && Array.isArray(currentUser.savedRecipeIds) && currentUser.savedRecipeIds.includes(recipeInfo.id);
+        cardActionsHtml =
+          '<div class="community-card-actions">' +
+            '<button type="button" class="btn btn-outline btn-sm btn-open-detail" data-recipe-id="' + recipeInfo.id + '">📖 Xem công thức đầy đủ</button>' +
+            '<button type="button" class="btn-save-recipe btn-save-action ' + (isSaved ? 'saved' : '') + '" data-recipe-id="' + recipeInfo.id + '">' +
+              (isSaved ? '✅ Đã lưu' : '🔖 Lưu vào "Đã lưu"') +
+            '</button>' +
+          '</div>';
+      }
+
+      html +=
+        '<div class="community-card">' +
+          '<div class="community-card-top">' +
+            '<div class="community-user-info">' +
+              '<span class="community-avatar">' + (item.avatar || "👤") + '</span>' +
+              '<div>' +
+                '<div class="community-name">' + escapeHtml(item.userName || "Khách yêu bếp") + '</div>' +
+                '<div class="community-date">📅 ' + timeStr + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="review-stars">' + stars + '</div>' +
+          '</div>' +
+          '<div class="community-dish-tag">' +
+            (item.dishIcon || "🍲") + " " + escapeHtml(item.recipeName || "Món ngon tự làm") +
+          '</div>' +
+          '<div class="community-comment">' + escapeHtml(item.comment) + '</div>' +
+          (item.tips ? (
+            '<div class="community-tips">' +
+              '<strong>💡 Bí quyết & Mẹo hay:</strong>' +
+              escapeHtml(item.tips) +
+            '</div>'
+          ) : "") +
+          recipePreviewHtml +
+          cardActionsHtml +
+        '</div>';
+    });
+
+    container.innerHTML = html;
+
+    container.onclick = function (e) {
+      var btnDetail = e.target.closest(".btn-open-detail");
+      if (btnDetail) {
+        var recId = Number(btnDetail.dataset.recipeId);
+        if (recId) {
+          closeModal("feedbackModal");
+          openDetail(recId);
+        }
+        return;
+      }
+
+      var btnSave = e.target.closest(".btn-save-action");
+      if (btnSave) {
+        var saveId = Number(btnSave.dataset.recipeId);
+        if (saveId) {
+          toggleSaveRecipe(saveId);
+        }
+        return;
+      }
+
+      var btnClone = e.target.closest(".btn-clone-action");
+      if (btnClone) {
+        var cloneId = Number(btnClone.dataset.recipeId);
+        if (cloneId) {
+          cloneRecipeToMyCookbook(cloneId);
+        }
+        return;
+      }
+    };
+  } catch (err) {
+    container.innerHTML = '<p class="error" style="text-align:center;">Không thể tải dữ liệu: ' + escapeHtml(err.message) + '</p>';
+  }
+}
+
+async function toggleSaveRecipe(recipeId) {
+  if (!currentUser) {
+    showToast("Vui lòng đăng nhập để lưu công thức này vào mục Đã lưu!", true);
+    openAuthModal("login");
+    return;
+  }
+
+  try {
+    var res = await apiCall("/recipes/" + recipeId + "/save", "POST");
+    if (res && Array.isArray(res.savedRecipeIds)) {
+      currentUser.savedRecipeIds = res.savedRecipeIds;
+      saveCurrentUser(currentUser);
+    }
+    showToast(res && res.message ? res.message : "Đã cập nhật mục Đã lưu!");
+
+    if ($("savedOnly") && $("savedOnly").checked) {
+      await loadData();
+    }
+
+    if (detailRecipe && detailRecipe.id === recipeId) {
+      renderDetail();
+    }
+
+    var btnCards = document.querySelectorAll('.btn-save-action[data-recipe-id="' + recipeId + '"]');
+    var isNowSaved = currentUser.savedRecipeIds && currentUser.savedRecipeIds.includes(recipeId);
+    btnCards.forEach(function (btn) {
+      btn.classList.toggle("saved", isNowSaved);
+      btn.textContent = isNowSaved ? "✅ Đã lưu" : '🔖 Lưu vào "Đã lưu"';
+    });
+  } catch (err) {
+    showToast("Không thể lưu công thức: " + err.message, true);
+  }
+}
+
+async function cloneRecipeToMyCookbook(recipeId) {
+  if (!currentUser) {
+    showToast("Vui lòng đăng nhập để lưu công thức này về sổ tay của bạn!", true);
+    openAuthModal("login");
+    return;
+  }
+
+  try {
+    var res = await apiCall("/recipes/" + recipeId + "/clone", "POST");
+    showToast(res && res.message ? res.message : "Đã lưu vào danh sách công thức của bạn! 🎉");
+    await loadData();
+    if (detailRecipe && detailRecipe.id === recipeId) {
+      renderDetail();
+    }
+  } catch (err) {
+    showToast("Không thể lưu công thức: " + err.message, true);
+  }
+}
+
+function initFeedbackEvents() {
+  var btnFeedback = $("btnFeedback");
+  if (btnFeedback) {
+    btnFeedback.addEventListener("click", function () {
+      openFeedbackModal("submit");
+    });
+  }
+
+  $("tabSubmitFeedback").addEventListener("click", function () { switchFeedbackTab("submit"); });
+  $("tabCommunityFeedback").addEventListener("click", function () { switchFeedbackTab("community"); });
+  $("btnRefreshCommunity").addEventListener("click", loadCommunityFeedbacks);
+
+  $("fbRecipeSelect").addEventListener("change", function () {
+    var val = this.value;
+    if (!val || val === "custom") {
+      $("fbRecipeName").value = "";
+      $("fbRecipeName").focus();
+    } else {
+      var r = findRecipe(Number(val));
+      if (r) {
+        $("fbRecipeName").value = r.name;
+        if (ICONS[r.category]) {
+          selectedFbDishIcon = ICONS[r.category];
+          updateDishIconPicker();
+        }
+      }
+    }
+  });
+
+  var iconOpts = document.querySelectorAll("#dishIconPicker .dish-icon-opt");
+  iconOpts.forEach(function (opt) {
+    opt.addEventListener("click", function () {
+      selectedFbDishIcon = this.dataset.icon;
+      updateDishIconPicker();
+    });
+  });
+
+  var starOpts = document.querySelectorAll("#fbStarPicker .star-opt");
+  starOpts.forEach(function (opt) {
+    opt.addEventListener("click", function () {
+      selectedFbRating = Number(this.dataset.rating) || 5;
+      starOpts.forEach(function (s) {
+        s.classList.toggle("active", Number(s.dataset.rating) <= selectedFbRating);
+      });
+      $("fbRatingVal").value = selectedFbRating;
+    });
+  });
+
+  var chkPublish = $("fbPublishAsRecipe");
+  if (chkPublish) {
+    chkPublish.addEventListener("change", function () {
+      $("fbRecipeExtraFields").classList.toggle("hidden", !this.checked);
+    });
+  }
+
+  $("formFeedback").addEventListener("submit", handleFeedbackSubmit);
+}
+
+function updateDishIconPicker() {
+  $("fbDishIcon").value = selectedFbDishIcon;
+  document.querySelectorAll("#dishIconPicker .dish-icon-opt").forEach(function (opt) {
+    opt.classList.toggle("active", opt.dataset.icon === selectedFbDishIcon);
+  });
+}
+
+async function handleFeedbackSubmit(e) {
+  e.preventDefault();
+  clearFeedbackErrors();
+
+  var recipeName = $("fbRecipeName").value.trim();
+  var comment = $("fbComment").value.trim();
+  var tips = $("fbTips").value.trim();
+  var recipeIdVal = $("fbRecipeSelect").value;
+  var recipeId = (recipeIdVal && recipeIdVal !== "custom") ? Number(recipeIdVal) : null;
+  var publishAsRecipe = $("fbPublishAsRecipe").checked;
+
+  var ok = true;
+  if (!recipeName) {
+    $("errFbRecipeName").textContent = "Vui lòng nhập tên món thành phẩm.";
+    ok = false;
+  }
+  if (!comment) {
+    $("errFbComment").textContent = "Vui lòng chia sẻ cảm nhận hoặc lời góp ý của bạn.";
+    ok = false;
+  }
+
+  if (!ok) return;
+
+  var payload = {
+    recipeId: recipeId,
+    recipeName: recipeName,
+    rating: selectedFbRating,
+    dishIcon: selectedFbDishIcon,
+    comment: comment,
+    tips: tips,
+    createAsNewRecipe: publishAsRecipe
+  };
+
+  if (publishAsRecipe) {
+    var rawIngredients = $("fbIngredients").value.trim();
+    var rawSteps = $("fbSteps").value.trim();
+    payload.categoryId = Number($("fbCategory").value) || 1;
+    payload.time = Number($("fbTime").value) || 30;
+    payload.servings = Number($("fbServings").value) || 4;
+    payload.ingredients = rawIngredients
+      ? rawIngredients.split("\n").map(function(s) { return s.trim(); }).filter(Boolean)
+      : ["Nguyên liệu tươi ngon"];
+    payload.steps = rawSteps
+      ? rawSteps.split("\n").map(function(s) { return s.trim(); }).filter(Boolean)
+      : ["Nấu theo công thức bí quyết gia đình."];
+  }
+
+  try {
+    var res = await apiCall("/reviews/feedback", "POST", payload);
+    showToast(res && res.message ? res.message : "Cảm ơn bạn đã chia sẻ thành phẩm! 🎉");
+
+    $("formFeedback").reset();
+    $("fbPublishAsRecipe").checked = false;
+    $("fbRecipeExtraFields").classList.add("hidden");
+    selectedFbRating = 5;
+    selectedFbDishIcon = "🍲";
+    updateDishIconPicker();
+
+    if (publishAsRecipe) {
+      await loadData();
+    }
+
+    switchFeedbackTab("community");
+  } catch (err) {
+    showToast("Không thể gửi feedback: " + err.message, true);
+  }
+}
+
 // Đóng modal: nút X, nút Hủy, bấm ra ngoài, phím Esc
 document.querySelectorAll(".modal").forEach(function (modal) {
   modal.addEventListener("click", function (e) {
@@ -1297,13 +1804,15 @@ document.addEventListener("keydown", function (e) {
     closeModal("detailModal");
     closeModal("authModal");
     closeModal("profileModal");
-    closeModal("userAdminModal");
+    closeModal("profileModal");
+    closeModal("feedbackModal");
   }
 });
 
 // ================== KHỞI ĐỘNG ==================
 async function initializeApp() {
   try {
+    initFeedbackEvents();
     await loadCurrentUser();
     updateAuthUI();
     await loadData();

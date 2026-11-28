@@ -1,7 +1,0 @@
-[build]
-  command = "npm run build:netlify"
-  publish = "_site"
-
-[build.environment]
-  NODE_VERSION = "22"
-  API_BASE_URL = "https://bep-nha-minh-api.onrender.com"
