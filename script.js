@@ -2,10 +2,9 @@
 var CURRENT_USER_KEY = "kitchen_current_user";
 var currentUser = null;
 
-// Đánh giá & thống kê công thức
+// Đánh giá công thức
 var selectedReviewRating = 5;
 var totalRecipes = 0;
-var recipeStats = { total: 0, fav: 0, quick: 0, avg: 0 };
 var adminUsers = [];
 var filterTimer;
 
@@ -98,17 +97,13 @@ async function loadData() {
     params.set("savedUserId", currentUser.id);
   }
 
-  var results = await Promise.all([
-    apiCall("/recipes?" + params.toString()),
-    apiCall("/recipes/stats")
-  ]);
-  if (!Array.isArray(results[0].recipes)) {
+  var result = await apiCall("/recipes?" + params.toString());
+  if (!Array.isArray(result.recipes)) {
     throw new Error("Máy chủ trả về danh sách công thức không hợp lệ.");
   }
 
-  recipes = results[0].recipes;
-  totalRecipes = results[0].total;
-  recipeStats = results[1];
+  recipes = result.recipes;
+  totalRecipes = result.total;
   render();
 }
 
@@ -186,7 +181,9 @@ function render() {
           '</div>' +
           '<div class="meta">' +
             "<span>⏱ " + r.time + " phút</span>" +
+            "<span>🔥 " + (r.calories || 0) + " calo/phần</span>" +
             "<span>👥 " + r.servings + " người</span>" +
+            "<span>🔥 " + (r.calories || 0) + " calo/phần</span>" +
             "<span>📊 " + escapeHtml(r.level) + "</span>" +
           "</div>" +
         "</div>" +
@@ -202,15 +199,6 @@ function render() {
   $("resultCount").textContent = recipes.length
     ? "Hiển thị " + recipes.length + " / " + totalRecipes + " công thức"
     : totalRecipes === 0 ? "Chưa có công thức phù hợp." : "Đang tải công thức...";
-
-  renderStats();
-}
-
-function renderStats() {
-  $("statTotal").textContent = recipeStats.total;
-  $("statFav").textContent = recipeStats.fav;
-  $("statAvg").textContent = recipeStats.avg;
-  $("statQuick").textContent = recipeStats.quick;
 }
 
 // ================== FORM THÊM / SỬA ==================
@@ -246,6 +234,7 @@ function openEditForm(id) {
   $("fLevel").value = r.level;
   $("fTime").value = r.time;
   $("fServings").value = r.servings;
+  $("fCalories").value = r.calories || "";
   $("fIngredients").value = r.ingredients.join("\n");
   $("fSteps").value = r.steps.join("\n");
 
@@ -266,7 +255,8 @@ function setError(fieldId, errorId, message) {
 
 function clearErrors() {
   var fields = [["fName", "errName"], ["fCategory", "errCategory"], ["fTime", "errTime"],
-                ["fServings", "errServings"], ["fIngredients", "errIngredients"], ["fSteps", "errSteps"]];
+                ["fServings", "errServings"], ["fCalories", "errCalories"],
+                ["fIngredients", "errIngredients"], ["fSteps", "errSteps"]];
   fields.forEach(function (f) { setError(f[0], f[1], ""); });
 }
 
@@ -278,6 +268,7 @@ function validateForm() {
   var category = $("fCategory").value;
   var time = Number($("fTime").value);
   var servings = Number($("fServings").value);
+  var calories = Number($("fCalories").value);
   var ingredients = toLines($("fIngredients").value);
   var steps = toLines($("fSteps").value);
 
@@ -307,6 +298,9 @@ function validateForm() {
   if (!$("fServings").value || !Number.isInteger(servings) || servings < 1 || servings > 50) {
     setError("fServings", "errServings", "Số người là số nguyên từ 1 đến 50."); ok = false;
   }
+  if (!$("fCalories").value || !Number.isInteger(calories) || calories < 1 || calories > 10000) {
+    setError("fCalories", "errCalories", "Calo phải là số nguyên từ 1 đến 10000."); ok = false;
+  }
 
   // Nguyên liệu & các bước
   if (ingredients.length === 0) {
@@ -324,6 +318,7 @@ function validateForm() {
     level: $("fLevel").value,
     time: time,
     servings: servings,
+    calories: calories,
     ingredients: ingredients,
     steps: steps
   };
@@ -472,8 +467,7 @@ function renderDetail() {
         ? '<span class="badge" style="background:#e0f2fe; color:#0369a1; padding:6px 12px; border-radius:8px; font-weight:600;">✨ Công thức của bạn</span>'
         : ('<button type="button" id="btnSaveThisRecipe" class="btn btn-save-recipe ' + (isSaved ? 'saved' : '') + '">' +
             (isSaved ? '✅ Đã lưu vào mục "Đã lưu"' : '🔖 Lưu vào "Đã lưu"') +
-           '</button>' +
-           '<button type="button" id="btnCloneThisRecipe" class="btn btn-clone-recipe" title="Tạo bản sao chỉnh sửa thành món của bạn">📋 Tạo bản sao riêng</button>')) +
+           '</button>')) +
     '</div>';
 
   $("detailContent").innerHTML =
@@ -525,13 +519,6 @@ function renderDetail() {
   if (btnSave) {
     btnSave.onclick = function () {
       toggleSaveRecipe(r.id);
-    };
-  }
-
-  var btnClone = $("btnCloneThisRecipe");
-  if (btnClone) {
-    btnClone.onclick = function () {
-      cloneRecipeToMyCookbook(r.id);
     };
   }
 
@@ -594,8 +581,23 @@ function setupReviewForm(recipeId) {
 
 // ================== GỢI Ý NGẪU NHIÊN ==================
 async function randomRecipe() {
+  openModal("randomModal");
+}
+
+async function submitRandomRecipe(e) {
+  e.preventDefault();
   try {
-    var response = await apiCall("/recipes/random");
+    var params = new URLSearchParams();
+    var category = $("randomCategory").value;
+    var level = $("randomLevel").value;
+    var maxTime = $("randomTime").value;
+    if (category) params.set("category", category);
+    if (level) params.set("level", level);
+    if (maxTime) params.set("maxTime", maxTime);
+
+    var suffix = params.toString() ? "?" + params.toString() : "";
+    var response = await apiCall("/recipes/random" + suffix);
+    closeModal("randomModal");
     if (await openDetail(response.recipe.id)) {
       showToast("Hôm nay thử nấu: " + response.recipe.name + " nhé! 😋");
     }
@@ -670,7 +672,9 @@ function clearAuthErrors() {
     ["regFullName", "errRegFullName"],
     ["regUsername", "errRegUsername"],
     ["regPassword", "errRegPassword"],
-    ["regConfirmPassword", "errRegConfirmPassword"]
+    ["regConfirmPassword", "errRegConfirmPassword"],
+    ["regHeight", "errRegHeight"],
+    ["regWeight", "errRegWeight"]
   ];
   authFields.forEach(function (f) {
     if ($(f[0]) && $(f[1])) {
@@ -751,6 +755,8 @@ async function handleRegister(e) {
   var username = $("regUsername").value.trim();
   var password = $("regPassword").value;
   var confirmPassword = $("regConfirmPassword").value;
+  var heightCm = Number($("regHeight").value);
+  var weightKg = Number($("regWeight").value);
   var ok = true;
 
   if (!fullName) {
@@ -787,6 +793,14 @@ async function handleRegister(e) {
     setError("regConfirmPassword", "errRegConfirmPassword", "Mật khẩu xác nhận không khớp.");
     ok = false;
   }
+  if (!$("regHeight").value || !Number.isInteger(heightCm) || heightCm < 100 || heightCm > 250) {
+    setError("regHeight", "errRegHeight", "Chiều cao phải từ 100 đến 250 cm.");
+    ok = false;
+  }
+  if (!$("regWeight").value || !Number.isFinite(weightKg) || weightKg < 25 || weightKg > 300) {
+    setError("regWeight", "errRegWeight", "Cân nặng phải từ 25 đến 300 kg.");
+    ok = false;
+  }
 
   if (!ok) return;
 
@@ -795,7 +809,9 @@ async function handleRegister(e) {
     res = await apiCall("/auth/register", "POST", {
       fullName: fullName,
       username: username,
-      password: password
+      password: password,
+      heightCm: heightCm,
+      weightKg: weightKg
     });
   } catch (err) {
     setError("regUsername", "errRegUsername", err.message);
@@ -828,6 +844,8 @@ function clearProfileErrors() {
     ["editEmail", "errEditEmail"],
     ["editPhone", "errEditPhone"],
     ["editBio", "errEditBio"],
+    ["editHeight", "errEditHeight"],
+    ["editWeight", "errEditWeight"],
     ["currentPassword", "errCurrentPassword"],
     ["newPassword", "errNewPassword"],
     ["confirmNewPassword", "errConfirmNewPassword"]
@@ -844,35 +862,35 @@ function switchProfileTab(tab) {
   var box = document.querySelector(".profile-box");
   var tabInfo = $("tabProfileInfo");
   var tabPass = $("tabProfilePassword");
-  var tabAdmin = $("tabProfileAdmin");
   var paneInfo = $("profileInfoForm");
   var panePass = $("profilePasswordForm");
   var paneAdmin = $("profileAdminPane");
 
   tabInfo.classList.remove("active");
   tabPass.classList.remove("active");
-  if (tabAdmin) tabAdmin.classList.remove("active");
-
   paneInfo.classList.add("hidden");
   panePass.classList.add("hidden");
   if (paneAdmin) paneAdmin.classList.add("hidden");
-  if (box) box.classList.remove("admin-mode");
 
   if (tab === "info") {
     tabInfo.classList.add("active");
-    paneInfo.classList.remove("hidden");
+    if (paneAdmin && currentUser && currentUser.role === "admin") {
+      paneInfo.classList.add("hidden");
+      paneAdmin.classList.remove("hidden");
+      if (box) box.classList.add("admin-mode");
+      reloadAdminUsers().catch(function (err) {
+        showToast("Không thể tải danh sách người dùng: " + err.message, true);
+      });
+    } else {
+      paneInfo.classList.remove("hidden");
+      if (box) box.classList.remove("admin-mode");
+    }
     $("editFullName").focus();
   } else if (tab === "password") {
     tabPass.classList.add("active");
     panePass.classList.remove("hidden");
+    if (box) box.classList.remove("admin-mode");
     $("currentPassword").focus();
-  } else if (tab === "admin") {
-    if (tabAdmin) tabAdmin.classList.add("active");
-    if (paneAdmin) paneAdmin.classList.remove("hidden");
-    if (box) box.classList.add("admin-mode");
-    reloadAdminUsers().catch(function (err) {
-      showToast("Không thể tải danh sách người dùng: " + err.message, true);
-    });
   }
 }
 
@@ -884,6 +902,39 @@ function setAvatarSelection(avatar) {
   buttons.forEach(function (btn) {
     btn.classList.toggle("active", btn.dataset.avatar === current);
   });
+}
+
+function updateProfileBmi() {
+  var heightCm = Number($("editHeight").value);
+  var weightKg = Number($("editWeight").value);
+  var value = $("profileBmiValue");
+  var status = $("profileBmiStatus");
+  if (!value || !status) return;
+  if (!heightCm || !weightKg) {
+    value.textContent = "--";
+    status.textContent = "Nhập chiều cao và cân nặng";
+    status.className = "bmi-status";
+    return;
+  }
+  var bmi = weightKg / Math.pow(heightCm / 100, 2);
+  var label = "";
+  var className = "bmi-status";
+  if (bmi < 18.5) {
+    label = "Thiếu cân";
+    className += " bmi-under";
+  } else if (bmi < 25) {
+    label = "Bình thường";
+    className += " bmi-normal";
+  } else if (bmi < 30) {
+    label = "Thừa cân";
+    className += " bmi-over";
+  } else {
+    label = "Béo phì";
+    className += " bmi-obese";
+  }
+  value.textContent = bmi.toFixed(1);
+  status.textContent = label;
+  status.className = className;
 }
 
 async function openProfileModal() {
@@ -935,14 +986,12 @@ async function openProfileModal() {
   $("editEmail").value = user.email || "";
   $("editPhone").value = user.phone || "";
   $("editBio").value = user.bio || "";
+  $("editHeight").value = user.heightCm || "";
+  $("editWeight").value = user.weightKg || "";
+  updateProfileBmi();
 
   // Reset form đổi mật khẩu
   $("profilePasswordForm").reset();
-
-  var tabAdmin = $("tabProfileAdmin");
-  if (tabAdmin) {
-    tabAdmin.classList.toggle("hidden", !(user && user.role === "admin"));
-  }
 
   openModal("profileModal");
 }
@@ -957,6 +1006,8 @@ async function handleUpdateProfile(e) {
   var phone = $("editPhone").value.trim();
   var bio = $("editBio").value.trim();
   var avatar = $("editAvatar").value || "👤";
+  var heightCm = Number($("editHeight").value);
+  var weightKg = Number($("editWeight").value);
   var ok = true;
 
   if (!fullName) {
@@ -976,6 +1027,14 @@ async function handleUpdateProfile(e) {
     setError("editPhone", "errEditPhone", "Số điện thoại gồm 9 - 11 chữ số.");
     ok = false;
   }
+  if (!$("editHeight").value || !Number.isInteger(heightCm) || heightCm < 100 || heightCm > 250) {
+    setError("editHeight", "errEditHeight", "Chiều cao phải từ 100 đến 250 cm.");
+    ok = false;
+  }
+  if (!$("editWeight").value || !Number.isFinite(weightKg) || weightKg < 25 || weightKg > 300) {
+    setError("editWeight", "errEditWeight", "Cân nặng phải từ 25 đến 300 kg.");
+    ok = false;
+  }
 
   if (!ok) return;
 
@@ -986,7 +1045,9 @@ async function handleUpdateProfile(e) {
       email: email,
       phone: phone,
       bio: bio,
-      avatar: avatar
+      avatar: avatar,
+      heightCm: heightCm,
+      weightKg: weightKg
     });
   } catch (err) {
     showToast("Lỗi cập nhật: " + err.message, true);
@@ -1083,13 +1144,10 @@ $("tabProfileInfo").addEventListener("click", function () {
 $("tabProfilePassword").addEventListener("click", function () {
   switchProfileTab("password");
 });
-if ($("tabProfileAdmin")) {
-  $("tabProfileAdmin").addEventListener("click", function () {
-    switchProfileTab("admin");
-  });
-}
 $("profileInfoForm").addEventListener("submit", handleUpdateProfile);
 $("profilePasswordForm").addEventListener("submit", handleChangePassword);
+if ($("editHeight")) $("editHeight").addEventListener("input", updateProfileBmi);
+if ($("editWeight")) $("editWeight").addEventListener("input", updateProfileBmi);
 
 $("avatarPicker").addEventListener("click", function (e) {
   var btn = e.target.closest(".avatar-opt");
@@ -1303,6 +1361,7 @@ $("btnAdd").addEventListener("click", openAddForm);
 $("btnRandom").addEventListener("click", randomRecipe);
 $("btnReset").addEventListener("click", resetFilters);
 $("recipeForm").addEventListener("submit", handleSubmit);
+if ($("randomForm")) $("randomForm").addEventListener("submit", submitRandomRecipe);
 
 $("searchInput").addEventListener("input", handleFilterInput);
 $("filterCategory").addEventListener("change", handleFilterInput);
@@ -1522,6 +1581,7 @@ async function loadCommunityFeedbacks() {
             '<div class="community-recipe-meta">' +
               '<span>⏱ ' + (recipeInfo.time || 30) + ' phút</span>' +
               '<span>👥 ' + (recipeInfo.servings || 4) + ' người ăn</span>' +
+              '<span>🔥 ' + (recipeInfo.calories || 0) + ' calo/phần</span>' +
               '<span>📊 ' + (recipeInfo.level || "Dễ") + '</span>' +
             '</div>' +
             '<h5>🧂 Thành phần nguyên liệu:</h5>' +
@@ -1589,14 +1649,6 @@ async function loadCommunityFeedbacks() {
         return;
       }
 
-      var btnClone = e.target.closest(".btn-clone-action");
-      if (btnClone) {
-        var cloneId = Number(btnClone.dataset.recipeId);
-        if (cloneId) {
-          cloneRecipeToMyCookbook(cloneId);
-        }
-        return;
-      }
     };
   } catch (err) {
     container.innerHTML = '<p class="error" style="text-align:center;">Không thể tải dữ liệu: ' + escapeHtml(err.message) + '</p>';
@@ -1632,25 +1684,6 @@ async function toggleSaveRecipe(recipeId) {
       btn.classList.toggle("saved", isNowSaved);
       btn.textContent = isNowSaved ? "✅ Đã lưu" : '🔖 Lưu vào "Đã lưu"';
     });
-  } catch (err) {
-    showToast("Không thể lưu công thức: " + err.message, true);
-  }
-}
-
-async function cloneRecipeToMyCookbook(recipeId) {
-  if (!currentUser) {
-    showToast("Vui lòng đăng nhập để lưu công thức này về sổ tay của bạn!", true);
-    openAuthModal("login");
-    return;
-  }
-
-  try {
-    var res = await apiCall("/recipes/" + recipeId + "/clone", "POST");
-    showToast(res && res.message ? res.message : "Đã lưu vào danh sách công thức của bạn! 🎉");
-    await loadData();
-    if (detailRecipe && detailRecipe.id === recipeId) {
-      renderDetail();
-    }
   } catch (err) {
     showToast("Không thể lưu công thức: " + err.message, true);
   }
@@ -1819,7 +1852,6 @@ async function initializeApp() {
   } catch (err) {
     recipes = [];
     totalRecipes = 0;
-    recipeStats = { total: 0, fav: 0, quick: 0, avg: 0 };
     render();
     showToast("Không thể kết nối với máy chủ: " + err.message, true);
   }

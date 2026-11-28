@@ -5,6 +5,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { after, before, test } = require("node:test");
 const { MongoClient } = require("mongodb");
+const { estimateRecipeCalories } = require("../server/calorie-estimator");
 
 const projectRoot = path.join(__dirname, "..");
 const databaseName = "bep_nha_minh_test_" + process.pid + "_" + Date.now();
@@ -106,6 +107,24 @@ after(async () => {
   }
 });
 
+test("ước tính calo phản ánh đúng cách chế biến", () => {
+  const wings = estimateRecipeCalories(
+    ["6 cái cánh gà", "2 muỗng đường", "1 muỗng nước mắm"],
+    3,
+    "Cánh gà chiên nước mắm",
+    ["Chiên ngập dầu", "Pha sốt mắm đường"]
+  );
+  const salad = estimateRecipeCalories(
+    ["300 g ức gà", "1 quả trứng", "Rau xà lách", "3 muỗng sốt mè rang"],
+    2,
+    "Salad ức gà áp chảo",
+    ["Áp chảo", "Rưới sốt"]
+  );
+  assert.equal(wings, 520);
+  assert.equal(salad, 460);
+  assert.ok(wings > salad);
+});
+
 test("API accounts, authorization, recipe CRUD and data queries", async () => {
   const allowedOrigin = await fetch(baseUrl + "/api/categories", {
     headers: { Origin: "https://rinn15.github.io" }
@@ -142,6 +161,13 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
 
   const stats = await request("/api/recipes/stats");
   assert.deepEqual(stats.body, { total: 6, fav: 2, quick: 2, avg: 63 });
+
+  const randomDrink = await request("/api/recipes/random?category=%C4%90%E1%BB%93%20u%E1%BB%91ng&level=D%E1%BB%85&maxTime=30");
+  assert.equal(randomDrink.response.status, 200);
+  assert.equal(randomDrink.body.recipe.category, "Đồ uống");
+  assert.equal(randomDrink.body.recipe.level, "Dễ");
+  assert.equal(randomDrink.body.recipe.time <= 30, true);
+
 
   const wrongLogin = await request("/api/auth/login", {
     method: "POST",
@@ -182,7 +208,9 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
     body: JSON.stringify({
       fullName: "Người kiểm thử",
       username: "integration_user",
-      password: "test-password-123"
+      password: "test-password-123",
+      heightCm: 170,
+      weightKg: 60
     })
   });
   assert.equal(registration.response.status, 201);
@@ -218,6 +246,7 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
       level: "Dễ",
       time: 20,
       servings: 2,
+      calories: 350,
       ingredients: ["1 quả cà chua"],
       steps: ["Rửa sạch"]
     })
@@ -241,6 +270,7 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
       level: "Trung bình",
       time: 25,
       servings: 3,
+      calories: 360,
       ingredients: ["2 quả cà chua"],
       steps: ["Rửa sạch", "Thái nhỏ"]
     })

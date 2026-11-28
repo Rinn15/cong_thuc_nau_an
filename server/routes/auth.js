@@ -22,6 +22,8 @@ router.post("/register", async (req, res) => {
   const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const heightCm = Number(body.heightCm);
+  const weightKg = Number(body.weightKg);
 
   if (fullName.length < 2 || fullName.length > 60) {
     return res.status(400).json({ message: "Họ và tên phải từ 2 đến 60 ký tự." });
@@ -31,6 +33,12 @@ router.post("/register", async (req, res) => {
   }
   if (password.length < 6 || password.length > 128) {
     return res.status(400).json({ message: "Mật khẩu phải từ 6 đến 128 ký tự." });
+  }
+  if (!Number.isInteger(heightCm) || heightCm < 100 || heightCm > 250) {
+    return res.status(400).json({ message: "Chiều cao phải từ 100 đến 250 cm." });
+  }
+  if (!Number.isFinite(weightKg) || weightKg < 25 || weightKg > 300) {
+    return res.status(400).json({ message: "Cân nặng phải từ 25 đến 300 kg." });
   }
 
   const collection = getDatabase().collection("users");
@@ -47,6 +55,8 @@ router.post("/register", async (req, res) => {
     phone: "",
     bio: "",
     avatar: "👤",
+    heightCm,
+    weightKg,
     role: "user",
     status: "active",
     createdAt: new Date().toISOString()
@@ -96,6 +106,8 @@ router.put("/profile", authenticateToken, async (req, res) => {
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const bio = typeof body.bio === "string" ? body.bio.trim() : "";
   const avatar = typeof body.avatar === "string" ? body.avatar.trim() : "";
+  const heightCm = Number(body.heightCm);
+  const weightKg = Number(body.weightKg);
 
   if (fullName.length < 2 || fullName.length > 60) {
     return res.status(400).json({ message: "Họ và tên phải từ 2 đến 60 ký tự." });
@@ -109,11 +121,17 @@ router.put("/profile", authenticateToken, async (req, res) => {
   if (bio.length > 500 || avatar.length > 32) {
     return res.status(400).json({ message: "Giới thiệu hoặc biểu tượng đại diện quá dài." });
   }
+  if (!Number.isInteger(heightCm) || heightCm < 100 || heightCm > 250) {
+    return res.status(400).json({ message: "Chiều cao phải từ 100 đến 250 cm." });
+  }
+  if (!Number.isFinite(weightKg) || weightKg < 25 || weightKg > 300) {
+    return res.status(400).json({ message: "Cân nặng phải từ 25 đến 300 kg." });
+  }
 
   const users = getDatabase().collection("users");
   const result = await users.findOneAndUpdate(
     { id: req.user.id },
-    { $set: { fullName, email, phone, bio, avatar: avatar || "👤" } },
+    { $set: { fullName, email, phone, bio, avatar: avatar || "👤", heightCm, weightKg } },
     { returnDocument: "after", includeResultMetadata: true }
   );
   if (!result.value) {

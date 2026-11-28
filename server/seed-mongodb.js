@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const bcrypt = require("bcryptjs");
+const { estimateRecipeCalories } = require("./calorie-estimator");
 const { closeDatabase, connectDatabase, getDatabase } = require("./database");
 
 async function seedDatabase() {
@@ -84,6 +85,7 @@ async function seedDatabase() {
     level: row[2],
     time: row[3],
     servings: row[4],
+    calories: estimateRecipeCalories(row[5], row[4], row[0], row[6]),
     ingredients: row[5],
     steps: row[6],
     favorite: row[7],

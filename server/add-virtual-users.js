@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const bcrypt = require("bcryptjs");
+const { estimateRecipeCalories } = require("./calorie-estimator");
 const { closeDatabase, connectDatabase, getDatabase, nextId } = require("./database");
 
 const virtualUsers = [
@@ -295,6 +296,7 @@ async function addVirtualUsersAndContent() {
         level: vr.level,
         time: vr.time,
         servings: vr.servings,
+        calories: estimateRecipeCalories(vr.ingredients, vr.servings, vr.name, vr.steps),
         ingredients: vr.ingredients,
         steps: vr.steps,
         favorite: false,

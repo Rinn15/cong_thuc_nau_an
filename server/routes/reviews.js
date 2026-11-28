@@ -1,4 +1,5 @@
 const express = require("express");
+const { estimateRecipeCalories } = require("../calorie-estimator");
 const jwt = require("jsonwebtoken");
 const { getDatabase, nextId } = require("../database");
 const { authenticateToken } = require("../middleware/auth");
@@ -25,6 +26,7 @@ router.get("/community", async (req, res) => {
           level: 1,
           time: 1,
           servings: 1,
+          calories: 1,
           ingredients: 1,
           steps: 1
         }
@@ -53,6 +55,7 @@ router.get("/community", async (req, res) => {
           level: rec.level || "Dễ",
           time: rec.time || 30,
           servings: rec.servings || 4,
+          calories: rec.calories || 300,
           ingredients: rec.ingredients || [],
           steps: rec.steps || []
         } : null
@@ -174,6 +177,9 @@ router.post("/feedback", async (req, res) => {
           level: body.level || "Dễ",
           time: Number(body.time) || 30,
           servings: Number(body.servings) || 2,
+          calories: Number.isInteger(Number(body.calories))
+            ? Number(body.calories)
+            : estimateRecipeCalories(body.ingredients, Number(body.servings) || 2, recipeName, body.steps),
           ingredients: body.ingredients,
           steps: Array.isArray(body.steps) && body.steps.length > 0 ? body.steps : ["Nấu theo bí quyết riêng của tác giả."],
           favorite: false,

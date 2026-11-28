@@ -1,6 +1,7 @@
 const express = require("express");
 const { getDatabase, nextId } = require("../database");
 const { authenticateToken } = require("../middleware/auth");
+const { estimateRecipeCalories } = require("../calorie-estimator");
 
 const router = express.Router();
 const levels = new Set(["Dễ", "Trung bình", "Khó"]);
@@ -44,6 +45,7 @@ async function validateRecipe(body) {
   const level = typeof body.level === "string" ? body.level : "Dễ";
   const time = Number(body.time);
   const servings = Number(body.servings);
+  const calories = Number(body.calories);
   const ingredients = Array.isArray(body.ingredients) ? body.ingredients : [];
   const steps = Array.isArray(body.steps) ? body.steps : [];
 
@@ -58,6 +60,9 @@ async function validateRecipe(body) {
   }
   if (!Number.isInteger(servings) || servings < 1 || servings > 50) {
     return { error: "Số người ăn phải là số nguyên từ 1 đến 50." };
+  }
+  if (!Number.isInteger(calories) || calories < 1 || calories > 10000) {
+    return { error: "Calo phải là số nguyên từ 1 đến 10000." };
   }
   if (!ingredients.length || ingredients.length > 100 ||
       ingredients.some((item) => typeof item !== "string" || !item.trim() || item.length > 500)) {
@@ -81,6 +86,7 @@ async function validateRecipe(body) {
       level,
       time,
       servings,
+      calories,
       ingredients: ingredients.map((item) => item.trim()),
       steps: steps.map((item) => item.trim())
     }
@@ -153,15 +159,30 @@ router.get("/mine", authenticateToken, async (req, res) => {
 });
 
 router.get("/random", async (req, res) => {
+  const filter = {};
+  const category = typeof req.query.category === "string" ? req.query.category.trim() : "";
+  const level = typeof req.query.level === "string" ? req.query.level.trim() : "";
+  const maxTime = Number(req.query.maxTime);
+
+  if (category) {
+    const categoryRecord = await getDatabase().collection("categories").findOne({ name: category });
+    if (!categoryRecord) {
+      return res.status(404).json({ message: "Không tìm thấy loại món phù hợp." });
+    }
+    filter.categoryId = categoryRecord.id;
+  }
+  if (level) filter.level = level;
+  if (Number.isInteger(maxTime) && maxTime > 0) filter.time = { $lte: maxTime };
+
   const recipe = await getDatabase().collection("recipes")
-    .aggregate([{ $sample: { size: 1 } }])
+    .aggregate([{ $match: filter }, { $sample: { size: 1 } }])
     .next();
   if (!recipe) {
     return res.status(404).json({ message: "Chưa có công thức nào để gợi ý!" });
   }
-  const category = await getDatabase().collection("categories")
+  const categoryRecord = await getDatabase().collection("categories")
     .findOne({ id: recipe.categoryId });
-  return res.json({ recipe: publicRecipe(recipe, category && category.name) });
+  return res.json({ recipe: publicRecipe(recipe, categoryRecord && categoryRecord.name) });
 });
 
 // Lấy danh sách các công thức người dùng đã lưu
@@ -278,6 +299,7 @@ router.post("/:id/clone", authenticateToken, async (req, res) => {
     level: source.level || "Dễ",
     time: source.time || 30,
     servings: source.servings || 4,
+    calories: source.calories || estimateRecipeCalories(source.ingredients, source.servings),
     ingredients: [...source.ingredients],
     steps: [...source.steps],
     favorite: false,

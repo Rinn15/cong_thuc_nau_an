@@ -92,12 +92,16 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 14px 20px;
+  max-width: none;
+  width: 100%;
+  gap: 20px;
 }
 
 .header-left {
   display: flex;
   align-items: center;
   gap: 28px;
+  min-width: 0;
 }
 
 .logo {
@@ -132,9 +136,42 @@ body {
 
 .header-actions {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+.header-actions .btn {
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  padding: 8px 14px;
+  white-space: normal;
+}
+
+.nav-link {
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  white-space: normal;
+  padding: 6px 10px;
+}
+
+.header-actions > .btn,
+.header-actions > .auth-actions {
+  flex: 1 1 0;
+}
+
+.header-actions > .btn {
+  min-width: 0;
 }
 
 /* ===== Hero ===== */
@@ -152,38 +189,10 @@ body {
   color: var(--muted);
 }
 
-/* ===== Thống kê ===== */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.stat-card {
-  background: var(--card);
-  border-radius: var(--radius);
-  padding: 18px;
-  text-align: center;
-  box-shadow: var(--shadow);
-}
-
-.stat-number {
-  display: block;
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.stat-label {
-  font-size: 13px;
-  color: var(--muted);
-}
-
 /* ===== Thanh công cụ ===== */
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   align-items: center;
   background: var(--card);
@@ -195,6 +204,14 @@ body {
 .toolbar input[type="text"] {
   flex: 1;
   min-width: 220px;
+}
+
+.toolbar .form-control,
+.toolbar .form-select,
+.toolbar .checkbox,
+.toolbar .btn {
+  width: 100%;
+  min-width: 0;
 }
 
 .toolbar .form-control,
@@ -680,6 +697,16 @@ textarea:focus {
   text-decoration: underline;
 }
 
+.random-box {
+  max-width: 520px;
+}
+
+.random-subtitle {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 4px 0 18px;
+}
+
 /* ===== Quản lý tài khoản (Profile Modal) ===== */
 .profile-box {
   max-width: 520px;
@@ -687,7 +714,8 @@ textarea:focus {
 }
 
 .profile-box.admin-mode {
-  max-width: 880px;
+  max-width: 1080px;
+  width: min(1080px, calc(100vw - 32px));
 }
 
 .btn-save-recipe {
@@ -712,6 +740,42 @@ textarea:focus {
 .btn-save-recipe.saved {
   background: #10b981;
 }
+
+.bmi-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #ffd8cc;
+  border-radius: 10px;
+  background: #fffaf7;
+  margin-top: 4px;
+}
+
+.bmi-card div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+#profileBmiValue {
+  color: var(--primary);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.bmi-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+}
+
+.bmi-normal { color: #389e0d; }
+.bmi-under { color: #1d39c4; }
+.bmi-over { color: #d46b08; }
+.bmi-obese { color: #cf1322; }
 
 .profile-header-summary {
   display: flex;
@@ -896,7 +960,7 @@ textarea:focus {
 
 .table-responsive {
   width: 100%;
-  overflow-x: auto;
+  overflow-x: hidden;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: #fff;
@@ -904,6 +968,7 @@ textarea:focus {
 
 .admin-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 13px;
   text-align: left;
@@ -922,6 +987,51 @@ textarea:focus {
   padding: 12px 14px;
   border-bottom: 1px solid #f5ede6;
   vertical-align: middle;
+}
+
+.admin-table th:nth-child(1),
+.admin-table td:nth-child(1),
+.admin-table th:nth-child(4),
+.admin-table td:nth-child(4),
+.admin-table th:nth-child(5),
+.admin-table td:nth-child(5) {
+  display: none;
+}
+
+.admin-table th:nth-child(2),
+.admin-table td:nth-child(2) {
+  width: 24%;
+}
+
+.admin-table th:nth-child(3),
+.admin-table td:nth-child(3) {
+  width: 16%;
+}
+
+.admin-table th:nth-child(6),
+.admin-table td:nth-child(6) {
+  width: 14%;
+}
+
+.admin-table th:nth-child(7),
+.admin-table td:nth-child(7) {
+  width: 18%;
+}
+
+.admin-table th:nth-child(8),
+.admin-table td:nth-child(8) {
+  width: 28%;
+}
+
+.tbl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tbl-actions .btn-tbl {
+  white-space: normal;
+  text-align: center;
 }
 
 .admin-table tr:last-child td {
@@ -1438,8 +1548,8 @@ textarea:focus {
     gap: 4px;
   }
 
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
+  .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .hero h1 {
@@ -1456,6 +1566,22 @@ textarea:focus {
   .header-left,
   .header-actions {
     justify-content: center;
+  }
+
+  .header-left {
+    width: 100%;
+  }
+
+  .nav-menu {
+    flex: 1;
+  }
+
+  .nav-link {
+    flex: 1;
+  }
+
+  .header-actions {
+    width: 100%;
   }
 }
 
@@ -1477,8 +1603,7 @@ textarea:focus {
   }
 
   .toolbar {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: 1fr;
   }
 
   .form-row {

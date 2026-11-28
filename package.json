@@ -11,6 +11,8 @@
     "seed": "node server/seed-mongodb.js",
     "add:demo-content": "node server/add-demo-content.js",
     "add:users": "node server/add-virtual-users.js",
+    "update:calories": "node server/update-recipe-calories.js",
+    "build:netlify": "node build-netlify.js",
     "test": "node --test"
   },
   "keywords": [],

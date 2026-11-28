@@ -47,26 +47,6 @@
       <p>Lưu lại những món ngon của gia đình bạn, tìm kiếm nhanh và nấu theo số người ăn.</p>
     </section>
 
-    <!-- Thống kê -->
-    <section class="stats" id="statsSection">
-      <div class="stat-card">
-        <span class="stat-number" id="statTotal">0</span>
-        <span class="stat-label">Công thức</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-number" id="statFav">0</span>
-        <span class="stat-label">Yêu thích</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-number" id="statAvg">0</span>
-        <span class="stat-label">Phút nấu trung bình</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-number" id="statQuick">0</span>
-        <span class="stat-label">Món nhanh (≤ 30 phút)</span>
-      </div>
-    </section>
-
     <!-- Thanh công cụ: tìm kiếm, lọc, sắp xếp -->
     <section class="toolbar" id="toolbarSection">
       <input class="form-control" type="text" id="searchInput" placeholder="🔍 Tìm theo tên món hoặc nguyên liệu...">
@@ -116,6 +96,51 @@
     <p>© 2026 Bếp Nhà Mình · Công thức được lưu trong cơ sở dữ liệu</p>
   </footer> 
 
+  <!-- Modal: Chọn điều kiện gợi ý món -->
+  <div id="randomModal" class="modal hidden">
+    <div class="modal-box random-box">
+      <button class="modal-close" data-close>&times;</button>
+      <h2>🎲 Hôm nay ăn gì?</h2>
+      <p class="random-subtitle">Chọn điều kiện phù hợp để nhận món gợi ý.</p>
+      <form id="randomForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="randomCategory">Bữa ăn / loại món</label>
+            <select id="randomCategory">
+              <option value="">Tất cả loại món</option>
+              <option value="Món chính">Bữa chính</option>
+              <option value="Món phụ">Bữa phụ</option>
+              <option value="Tráng miệng">Tráng miệng</option>
+              <option value="Đồ uống">Đồ uống</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="randomLevel">Độ khó</label>
+            <select id="randomLevel">
+              <option value="">Mọi độ khó</option>
+              <option value="Dễ">Dễ</option>
+              <option value="Trung bình">Trung bình</option>
+              <option value="Khó">Khó</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="randomTime">Thời gian nấu</label>
+          <select id="randomTime">
+            <option value="">Không giới hạn</option>
+            <option value="30">Trong 30 phút</option>
+            <option value="60">Trong 60 phút</option>
+            <option value="90">Trong 90 phút</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-light" data-close>Hủy</button>
+          <button type="submit" class="btn btn-primary">🎲 Gợi ý món</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Form thêm / sửa -->
   <div id="formModal" class="modal hidden">
     <div class="modal-box">
@@ -162,6 +187,11 @@
             <input type="number" id="fServings" min="1" placeholder="VD: 4">
             <p class="error" id="errServings"></p>
           </div>
+        </div>
+        <div class="form-group">
+          <label for="fCalories">Calo mỗi phần ăn *</label>
+          <input type="number" id="fCalories" min="1" max="10000" placeholder="VD: 450 calo">
+          <p class="error" id="errCalories"></p>
         </div>
 
         <div class="form-group">
@@ -251,6 +281,18 @@
           <input type="password" id="regConfirmPassword" placeholder="Nhập lại mật khẩu" autocomplete="new-password">
           <p class="error" id="errRegConfirmPassword"></p>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="regHeight">Chiều cao (cm) *</label>
+            <input type="number" id="regHeight" min="100" max="250" placeholder="VD: 165">
+            <p class="error" id="errRegHeight"></p>
+          </div>
+          <div class="form-group">
+            <label for="regWeight">Cân nặng (kg) *</label>
+            <input type="number" id="regWeight" min="25" max="300" step="0.1" placeholder="VD: 55">
+            <p class="error" id="errRegWeight"></p>
+          </div>
+        </div>
 
         <div class="form-actions auth-actions-full">
           <button type="submit" class="btn btn-primary btn-block">Tạo tài khoản</button>
@@ -285,7 +327,6 @@
       <div class="auth-tabs profile-tabs">
         <button type="button" id="tabProfileInfo" class="auth-tab active">Thông tin cá nhân</button>
         <button type="button" id="tabProfilePassword" class="auth-tab">Đổi mật khẩu</button>
-        <button type="button" id="tabProfileAdmin" class="auth-tab hidden">🛡️ Quản lý thành viên</button>
       </div>
 
       <!-- Form Cập nhật thông tin cá nhân -->
@@ -334,6 +375,27 @@
           <p class="error" id="errEditBio"></p>
         </div>
 
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editHeight">Chiều cao (cm) *</label>
+            <input type="number" id="editHeight" min="100" max="250" placeholder="VD: 165">
+            <p class="error" id="errEditHeight"></p>
+          </div>
+          <div class="form-group">
+            <label for="editWeight">Cân nặng (kg) *</label>
+            <input type="number" id="editWeight" min="25" max="300" step="0.1" placeholder="VD: 55">
+            <p class="error" id="errEditWeight"></p>
+          </div>
+        </div>
+
+        <div class="bmi-card" id="profileBmiCard">
+          <div>
+            <strong>Chỉ số BMI</strong>
+            <span id="profileBmiValue">--</span>
+          </div>
+          <span id="profileBmiStatus" class="bmi-status">Nhập chiều cao và cân nặng</span>
+        </div>
+
         <div class="form-actions">
           <button type="button" class="btn btn-light" data-close>Đóng</button>
           <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
@@ -369,7 +431,7 @@
       <!-- Pane: Quản lý người dùng (Tích hợp trong thông tin Quản trị viên) -->
       <div id="profileAdminPane" class="hidden">
         <div class="admin-modal-header" style="margin-bottom: 14px;">
-          <h3 style="font-size: 17px; margin-bottom: 2px;">🛡️ Bảng điều khiển thành viên</h3>
+          <h3 style="font-size: 17px; margin-bottom: 2px;">🛡️ Thông tin quản trị & quản lý thành viên</h3>
           <p class="admin-subtitle" style="font-size: 12.5px;">Xem danh sách, phân quyền, khóa và quản lý tài khoản người dùng.</p>
         </div>
 

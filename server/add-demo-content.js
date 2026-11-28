@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const bcrypt = require("bcryptjs");
 const { closeDatabase, connectDatabase, getDatabase, nextId } = require("./database");
+const { estimateRecipeCalories } = require("./calorie-estimator");
 
 const demoPassword = "DemoBep123!";
 const demoUsers = [
@@ -379,6 +380,7 @@ async function addDemoContent() {
       level: demoRecipe.level,
       time: demoRecipe.time,
       servings: demoRecipe.servings,
+      calories: estimateRecipeCalories(demoRecipe.ingredients, demoRecipe.servings, demoRecipe.name, demoRecipe.steps),
       ingredients: demoRecipe.ingredients,
       steps: demoRecipe.steps,
       favorite: false,

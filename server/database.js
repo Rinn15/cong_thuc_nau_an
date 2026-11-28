@@ -1,4 +1,5 @@
 const { MongoClient } = require("mongodb");
+const { estimateRecipeCalories } = require("./calorie-estimator");
 
 const collectionNames = ["users", "categories", "recipes", "reviews"];
 let client;
@@ -30,7 +31,32 @@ async function connectDatabase() {
     database.collection("reviews").createIndex({ userId: 1 })
   ]);
 
+  await Promise.all([
+    database.collection("recipes").updateMany(
+      { calories: { $exists: false } },
+      { $set: { calories: 300 } }
+    ),
+    database.collection("users").updateMany(
+      { heightCm: { $exists: false } },
+      { $set: { heightCm: 165 } }
+    ),
+    database.collection("users").updateMany(
+      { weightKg: { $exists: false } },
+      { $set: { weightKg: 55 } }
+    )
+  ]);
+
   await Promise.all(collectionNames.map(syncCounter));
+
+  const recipesCollection = database.collection("recipes");
+  const recipesNeedingCalories = await recipesCollection.find({}, { projection: { _id: 1, ingredients: 1, servings: 1, name: 1, steps: 1 } }).toArray();
+
+  for (const recipe of recipesNeedingCalories) {
+    await recipesCollection.updateOne(
+      { _id: recipe._id },
+      { $set: { calories: estimateRecipeCalories(recipe.ingredients, recipe.servings, recipe.name, recipe.steps) } }
+    );
+  }
   return database;
 }
 
