@@ -139,6 +139,10 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+function displayRecipeName(name) {
+  return String(name || "").replace(/\s*\([^)]*\)/g, "").trim();
+}
+
 function findRecipe(id) {
   for (var i = 0; i < recipes.length; i++) {
     if (recipes[i].id === id) return recipes[i];
@@ -192,7 +196,7 @@ function render() {
           favoriteButton +
         "</div>" +
         '<div class="card-body">' +
-          "<h3>" + escapeHtml(r.name) + "</h3>" +
+          "<h3>" + escapeHtml(displayRecipeName(r.name)) + "</h3>" +
           '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">' +
             '<span class="badge">' + escapeHtml(r.category) + "</span>" +
             authorLabel +
@@ -201,7 +205,6 @@ function render() {
             "<span>⏱ " + r.time + " phút</span>" +
             "<span>🔥 " + (r.calories || 0) + " calo/phần</span>" +
             "<span>👥 " + r.servings + " người</span>" +
-            "<span>🔥 " + (r.calories || 0) + " calo/phần</span>" +
             "<span>📊 " + escapeHtml(r.level) + "</span>" +
           "</div>" +
         "</div>" +
@@ -491,7 +494,7 @@ function renderDetail() {
   $("detailContent").innerHTML =
     '<div class="detail">' +
       '<div class="detail-icon">' + (ICONS[r.category] || "🍽️") + "</div>" +
-      '<h2 class="detail-title">' + escapeHtml(r.name) + "</h2>" +
+      '<h2 class="detail-title">' + escapeHtml(displayRecipeName(r.name)) + "</h2>" +
       '<div class="meta detail-meta">' +
         "<span>📂 " + r.category + "</span>" +
         "<span>⏱ " + r.time + " phút</span>" +
@@ -617,7 +620,7 @@ async function submitRandomRecipe(e) {
     var response = await apiCall("/recipes/random" + suffix);
     closeModal("randomModal");
     if (await openDetail(response.recipe.id)) {
-      showToast("Hôm nay thử nấu: " + response.recipe.name + " nhé! 😋");
+      showToast("Hôm nay thử nấu: " + displayRecipeName(response.recipe.name) + " nhé! 😋");
     }
   } catch (err) {
     showToast(err.message, true);
@@ -1631,7 +1634,7 @@ async function loadCommunityFeedbacks() {
             '<div class="review-stars">' + stars + '</div>' +
           '</div>' +
           '<div class="community-dish-tag">' +
-            (item.dishIcon || "🍲") + " " + escapeHtml(item.recipeName || "Món ngon tự làm") +
+            (item.dishIcon || "🍲") + " " + escapeHtml(displayRecipeName(item.recipeName || "Món ngon tự làm")) +
           '</div>' +
           '<div class="community-comment">' + escapeHtml(item.comment) + '</div>' +
           (item.tips ? (
