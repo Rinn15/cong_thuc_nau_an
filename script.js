@@ -54,7 +54,25 @@ async function apiCall(endpoint, method, body) {
   }
 
   try {
-    var res = await fetch(API_URL + endpoint, opts);
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    if (controller) {
+      opts.signal = controller.signal;
+      var timeoutId = setTimeout(function () {
+        controller.abort();
+      }, 25000);
+    }
+
+    var res;
+    try {
+      res = await fetch(API_URL + endpoint, opts);
+    } catch (fetchError) {
+      if (controller && controller.signal.aborted) {
+        throw new Error("Máy chủ API không phản hồi sau 25 giây. Hãy kiểm tra dịch vụ backend trên Render.");
+      }
+      throw new Error("Không thể kết nối máy chủ API. Hãy kiểm tra trạng thái dịch vụ backend.");
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     var responseText = await res.text();
     var data;
 
