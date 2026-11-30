@@ -16,6 +16,7 @@ Mở **http://localhost:3000**. Không mở `index.html` bằng `file://`, vì c
 ### Dữ liệu ban đầu
 
 - Có dữ liệu cũ trong `server/database.sqlite`: chạy `npm run migrate:sqlite` để sao chép sang MongoDB. Lệnh không sửa hoặc xóa file SQLite.
+- Có tài khoản/dữ liệu trong Atlas cũ: cấu hình `SOURCE_MONGODB_URI` trong `.env`, giữ `MONGODB_URI` trỏ tới Atlas mới, rồi xem trước bằng `npm run migrate:atlas`. Lệnh chỉ ghi khi chạy với `--apply` và database đích chưa có dữ liệu.
 - Cài mới/chưa có SQLite: chạy `npm run seed`. Lệnh chỉ nạp dữ liệu mẫu nếu các collection đang trống.
 - Muốn bổ sung nội dung vào database hiện có: chạy `npm run add:demo-content`. Lệnh chỉ thêm 10 món, 5 tài khoản DEMO và 20 đánh giá mẫu; không sửa hoặc xóa dữ liệu đang có và có thể chạy lại an toàn.
 
@@ -103,6 +104,22 @@ npm run migrate:local-data -- --apply
 ```
 
 Công cụ chỉ thêm món và đánh giá còn thiếu, không xóa hoặc ghi đè nội dung trùng tên nhưng khác dữ liệu. Tài khoản hiện có ở online không bị thay đổi; quyền chủ sở hữu món được đặt thành chỉ quản trị viên quản lý, còn tên người đánh giá được giữ nguyên. Hãy sao lưu database online trước khi xác nhận `--apply`.
+
+### Di trú tài khoản từ Atlas cũ sang Atlas mới
+
+Trong `.env`, đặt `SOURCE_MONGODB_URI` là URI của Atlas cũ và giữ `MONGODB_URI` là URI đích của Atlas mới. Không gửi các URI này qua chat hoặc lưu trong Git. Chạy xem trước:
+
+```bash
+npm run migrate:atlas
+```
+
+Nếu số bản ghi và tên database nguồn/đích chính xác, chạy:
+
+```bash
+npm run migrate:atlas -- --apply
+```
+
+Lệnh sao chép tài khoản (bao gồm hash mật khẩu), danh mục, công thức và đánh giá trong một transaction; chỉ chạy khi các collection dữ liệu ở đích còn trống. Dữ liệu nguồn không bị xóa. Sau khi hoàn tất, xóa `SOURCE_MONGODB_URI` khỏi `.env`. Nếu ứng dụng chạy trên Render, cập nhật `MONGODB_URI` của Render trỏ tới Atlas mới.
 
 ## Chức năng chính
 

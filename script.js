@@ -668,8 +668,9 @@ function updateAuthUI() {
     if (userProfile) userProfile.classList.remove("hidden");
     if (userNameDisplay) {
       var avatar = currentUser.avatar || "👤";
-      userNameDisplay.textContent = avatar + " " + (currentUser.fullName || currentUser.username);
-      userNameDisplay.title = currentUser.fullName ? currentUser.fullName + " (@" + currentUser.username + ")" : currentUser.username;
+      var username = currentUser.username ? "@" + currentUser.username : (currentUser.fullName || "Người dùng");
+      userNameDisplay.textContent = avatar + " " + username;
+      userNameDisplay.title = currentUser.fullName ? currentUser.fullName + " (" + username + ")" : username;
     }
     // Nút quản lý người dùng chỉ dành cho Admin
     if (btnAdminUsers) {
