@@ -163,6 +163,14 @@ router.get("/random", async (req, res) => {
   const category = typeof req.query.category === "string" ? req.query.category.trim() : "";
   const level = typeof req.query.level === "string" ? req.query.level.trim() : "";
   const maxTime = Number(req.query.maxTime);
+  const countParameter = req.query.count;
+  const isListRequest = countParameter !== undefined;
+  const count = isListRequest ? Number(countParameter) : 1;
+
+  if (isListRequest &&
+      (typeof countParameter !== "string" || !Number.isInteger(count) || count < 1 || count > 3)) {
+    return res.status(400).json({ message: "Số món gợi ý phải từ 1 đến 3." });
+  }
 
   if (category) {
     const categoryRecord = await getDatabase().collection("categories").findOne({ name: category });
@@ -174,15 +182,26 @@ router.get("/random", async (req, res) => {
   if (level) filter.level = level;
   if (Number.isInteger(maxTime) && maxTime > 0) filter.time = { $lte: maxTime };
 
-  const recipe = await getDatabase().collection("recipes")
-    .aggregate([{ $match: filter }, { $sample: { size: 1 } }])
-    .next();
-  if (!recipe) {
+  const recipes = await getDatabase().collection("recipes")
+    .aggregate([{ $match: filter }, { $sample: { size: count } }])
+    .toArray();
+  if (isListRequest && recipes.length === 0) {
+    return res.json({ recipes: [], total: 0 });
+  }
+  if (!recipes.length) {
     return res.status(404).json({ message: "Chưa có công thức nào để gợi ý!" });
   }
-  const categoryRecord = await getDatabase().collection("categories")
-    .findOne({ id: recipe.categoryId });
-  return res.json({ recipe: publicRecipe(recipe, categoryRecord && categoryRecord.name) });
+
+  const categoryRecords = await getDatabase().collection("categories").find().toArray();
+  const categoryNames = new Map(categoryRecords.map((item) => [item.id, item.name]));
+  const publicRecipes = recipes.map((recipe) =>
+    publicRecipe(recipe, categoryNames.get(recipe.categoryId))
+  );
+
+  if (isListRequest) {
+    return res.json({ recipes: publicRecipes, total: publicRecipes.length });
+  }
+  return res.json({ recipe: publicRecipes[0] });
 });
 
 // Lấy danh sách các công thức người dùng đã lưu

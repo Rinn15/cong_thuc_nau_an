@@ -698,13 +698,53 @@ textarea:focus {
 }
 
 .random-box {
-  max-width: 520px;
+  max-width: 780px;
 }
 
 .random-subtitle {
   color: var(--muted);
   font-size: 14px;
   margin: 4px 0 18px;
+}
+
+.random-results {
+  margin-top: 20px;
+}
+
+.random-results-message {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.random-result-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.random-result-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.random-result-card h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.random-result-meta {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.random-result-card .btn {
+  width: 100%;
 }
 
 /* ===== Quản lý tài khoản (Profile Modal) ===== */

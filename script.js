@@ -602,7 +602,43 @@ function setupReviewForm(recipeId) {
 
 // ================== GỢI Ý NGẪU NHIÊN ==================
 async function randomRecipe() {
+  var results = $("randomResults");
+  if (results) {
+    results.innerHTML = "";
+    results.classList.add("hidden");
+  }
   openModal("randomModal");
+}
+
+function renderRandomSuggestions(suggestions) {
+  var results = $("randomResults");
+  if (!results) return;
+
+  if (!suggestions.length) {
+    results.innerHTML = '<p class="random-results-message">Không có món nào khớp đủ điều kiện. Hãy thử nới bộ lọc nhé.</p>';
+    results.classList.remove("hidden");
+    return;
+  }
+
+  var message = suggestions.length < 3
+    ? "Tìm thấy " + suggestions.length + "/3 món phù hợp với điều kiện."
+    : "3 món ngẫu nhiên phù hợp với điều kiện của bạn:";
+  var cards = suggestions.map(function (recipe) {
+    return '<article class="random-result-card">' +
+      "<h3>" + escapeHtml(displayRecipeName(recipe.name)) + "</h3>" +
+      '<p class="random-result-meta">' +
+        "<span>" + escapeHtml(recipe.category) + "</span>" +
+        "<span>" + escapeHtml(recipe.level) + "</span>" +
+        "<span>⏱ " + escapeHtml(recipe.time) + " phút</span>" +
+      "</p>" +
+      '<button type="button" class="btn btn-primary" data-random-recipe-id="' +
+        Number(recipe.id) + '">Xem công thức</button>' +
+    "</article>";
+  }).join("");
+
+  results.innerHTML = '<p class="random-results-message">' + message + "</p>" +
+    '<div class="random-result-list">' + cards + "</div>";
+  results.classList.remove("hidden");
 }
 
 async function submitRandomRecipe(e) {
@@ -615,13 +651,11 @@ async function submitRandomRecipe(e) {
     if (category) params.set("category", category);
     if (level) params.set("level", level);
     if (maxTime) params.set("maxTime", maxTime);
+    params.set("count", "3");
 
     var suffix = params.toString() ? "?" + params.toString() : "";
     var response = await apiCall("/recipes/random" + suffix);
-    closeModal("randomModal");
-    if (await openDetail(response.recipe.id)) {
-      showToast("Hôm nay thử nấu: " + displayRecipeName(response.recipe.name) + " nhé! 😋");
-    }
+    renderRandomSuggestions(response.recipes);
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1384,6 +1418,21 @@ $("btnRandom").addEventListener("click", randomRecipe);
 $("btnReset").addEventListener("click", resetFilters);
 $("recipeForm").addEventListener("submit", handleSubmit);
 if ($("randomForm")) $("randomForm").addEventListener("submit", submitRandomRecipe);
+if ($("randomResults")) {
+  $("randomResults").addEventListener("click", function (event) {
+    var button = event.target.closest("[data-random-recipe-id]");
+    if (!button) return;
+
+    var recipeId = Number(button.getAttribute("data-random-recipe-id"));
+    if (!Number.isInteger(recipeId) || recipeId < 1) {
+      showToast("Không xác định được công thức cần mở.", true);
+      return;
+    }
+
+    closeModal("randomModal");
+    openDetail(recipeId);
+  });
+}
 
 $("searchInput").addEventListener("input", handleFilterInput);
 $("filterCategory").addEventListener("change", handleFilterInput);

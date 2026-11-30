@@ -168,6 +168,47 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
   assert.equal(randomDrink.body.recipe.level, "Dễ");
   assert.equal(randomDrink.body.recipe.time <= 30, true);
 
+  const randomRecipesCollection = mongoClient.db(databaseName).collection("recipes");
+  const randomCandidates = [91, 92, 93].map((id) => ({
+    id,
+    name: "Món gợi ý kiểm thử " + id,
+    nameKey: "mon goi y kiem thu " + id,
+    categoryId: 1,
+    level: "Trung bình",
+    time: 25,
+    servings: 2,
+    calories: 300,
+    ingredients: ["200 g nguyên liệu"],
+    steps: ["Nấu chín và dùng nóng."],
+    favorite: false,
+    authorId: 1,
+    authorName: "Quản trị viên",
+    createdAt: new Date().toISOString()
+  }));
+  await randomRecipesCollection.insertMany(randomCandidates);
+  try {
+    const randomSuggestions = await request(
+      "/api/recipes/random?category=M%C3%B3n%20ch%C3%ADnh&level=Trung%20b%C3%ACnh&maxTime=30&count=3"
+    );
+    assert.equal(randomSuggestions.response.status, 200);
+    assert.equal(randomSuggestions.body.total, 3);
+    assert.equal(randomSuggestions.body.recipes.length, 3);
+    assert.equal(new Set(randomSuggestions.body.recipes.map((recipe) => recipe.id)).size, 3);
+    assert.ok(randomSuggestions.body.recipes.every((recipe) =>
+      recipe.category === "Món chính" && recipe.level === "Trung bình" && recipe.time <= 30
+    ));
+
+    const noRandomMatch = await request(
+      "/api/recipes/random?category=M%C3%B3n%20ch%C3%ADnh&level=Kh%C3%B3&maxTime=1&count=3"
+    );
+    assert.equal(noRandomMatch.response.status, 200);
+    assert.deepEqual(noRandomMatch.body, { recipes: [], total: 0 });
+
+    const invalidRandomCount = await request("/api/recipes/random?count=4");
+    assert.equal(invalidRandomCount.response.status, 400);
+  } finally {
+    await randomRecipesCollection.deleteMany({ id: { $in: randomCandidates.map((recipe) => recipe.id) } });
+  }
 
   const wrongLogin = await request("/api/auth/login", {
     method: "POST",
