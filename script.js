@@ -17,6 +17,7 @@ var ICONS = {
 
 var recipes = [];
 var editingId = null;      // id món đang sửa (null = đang thêm mới)
+var editingSavedCopy = false;
 var detailRecipe = null;   // món đang xem chi tiết
 var detailServings = 1;    // số người ăn đang chọn trong trang chi tiết
 
@@ -111,11 +112,9 @@ async function loadData() {
   if (myOnly && currentUser) {
     params.set("authorId", currentUser.id);
   }
-  if (savedOnly && currentUser) {
-    params.set("savedUserId", currentUser.id);
-  }
 
-  var result = await apiCall("/recipes?" + params.toString());
+  var endpoint = savedOnly ? "/recipes/saved/all?" : "/recipes?";
+  var result = await apiCall(endpoint + params.toString());
   if (!Array.isArray(result.recipes)) {
     throw new Error("Máy chủ trả về danh sách công thức không hợp lệ.");
   }
@@ -173,20 +172,25 @@ function closeModal(id) {
 function render() {
   var html = "";
   recipes.forEach(function (r) {
+    var isSavedCopy = r.isSavedCopy === true;
     var canManage = currentUser &&
       (currentUser.role === "admin" || currentUser.id === r.authorId);
-    var favoriteButton = canManage
+    var favoriteButton = canManage && !isSavedCopy
       ? '<button class="fav-btn" data-action="fav" data-id="' + r.id + '" title="Yêu thích">' +
           (r.favorite ? "❤️" : "🤍") +
         "</button>"
       : "";
-    var manageButtons = canManage
+    var manageButtons = isSavedCopy
+      ? '<button data-action="editSaved" data-id="' + r.id + '">✏️ Sửa bản đã lưu</button>'
+      : canManage
       ? '<button data-action="edit" data-id="' + r.id + '">✏️ Sửa</button>' +
         '<button class="delete" data-action="delete" data-id="' + r.id + '">🗑 Xóa</button>'
       : "";
 
     var isMine = currentUser && (currentUser.id === r.authorId);
-    var authorLabel = isMine
+    var authorLabel = isSavedCopy
+      ? '<span style="background:#fef3c7; color:#92400e; font-size:11px; padding:2px 8px; border-radius:10px; font-weight:600;">Bản lưu riêng</span>'
+      : isMine
       ? '<span style="background:#e0f2fe; color:#0369a1; font-size:11px; padding:2px 8px; border-radius:10px; font-weight:600;">Của bạn</span>'
       : (r.author ? '<span style="color:var(--muted); font-size:11px;">👤 ' + escapeHtml(r.author) + '</span>' : '');
 
@@ -209,7 +213,7 @@ function render() {
           "</div>" +
         "</div>" +
         '<div class="card-actions">' +
-          '<button data-action="view" data-id="' + r.id + '">👁 Xem chi tiết</button>' +
+          '<button data-action="view" data-id="' + r.id + '" data-saved-copy="' + isSavedCopy + '">👁 Xem chi tiết</button>' +
           manageButtons +
         "</div>" +
       "</article>";
@@ -230,6 +234,7 @@ function openAddForm() {
     return;
   }
   editingId = null;
+  editingSavedCopy = false;
   $("formTitle").textContent = "Thêm công thức";
   $("recipeForm").reset();
   clearErrors();
@@ -237,17 +242,25 @@ function openAddForm() {
   $("fName").focus();
 }
 
-function openEditForm(id) {
+function openEditForm(id, isSavedCopy) {
   if (!currentUser) {
     showToast("Vui lòng đăng nhập để chỉnh sửa công thức!", true);
     openAuthModal("login");
+    return;
+  }
+  if (isSavedCopy &&
+      (!Array.isArray(currentUser.savedRecipeIds) || !currentUser.savedRecipeIds.includes(id))) {
+    showToast("Bạn chỉ có thể sửa công thức đang nằm trong mục Đã lưu.", true);
     return;
   }
   var r = findRecipe(id);
   if (!r) return;
 
   editingId = id;
-  $("formTitle").textContent = "Sửa công thức";
+  editingSavedCopy = Boolean(isSavedCopy);
+  $("formTitle").textContent = editingSavedCopy
+    ? "Sửa bản đã lưu (công thức gốc không đổi)"
+    : "Sửa công thức";
   clearErrors();
 
   $("fName").value = r.name;
@@ -357,6 +370,9 @@ async function handleSubmit(e) {
     if (editingId === null) {
       await apiCall("/recipes", "POST", data);
       showToast("Đã thêm món \"" + data.name + "\"");
+    } else if (editingSavedCopy) {
+      var savedCopyResponse = await apiCall("/recipes/" + editingId + "/saved-copy", "PUT", data);
+      showToast(savedCopyResponse.message);
     } else {
       await apiCall("/recipes/" + editingId, "PUT", data);
       showToast("Đã cập nhật món \"" + data.name + "\"");
@@ -419,10 +435,14 @@ function scaleIngredient(line, ratio) {
   return "<b>" + amount + "</b> " + escapeHtml(match[2]);
 }
 
-async function openDetail(id) {
+async function openDetail(id, isSavedCopy) {
   try {
+    var savedRecipe = isSavedCopy ? findRecipe(id) : null;
+    if (isSavedCopy && !savedRecipe) {
+      throw new Error("Không tìm thấy bản công thức trong mục Đã lưu.");
+    }
     var results = await Promise.all([
-      apiCall("/recipes/" + id),
+      isSavedCopy ? Promise.resolve({ recipe: savedRecipe }) : apiCall("/recipes/" + id),
       apiCall("/reviews/recipe/" + id)
     ]);
     detailRecipe = results[0].recipe;
@@ -1539,8 +1559,9 @@ $("recipeList").addEventListener("click", function (e) {
   var id = Number(btn.dataset.id);
   var action = btn.dataset.action;
 
-  if (action === "view") openDetail(id);
+  if (action === "view") openDetail(id, btn.dataset.savedCopy === "true");
   if (action === "edit") openEditForm(id);
+  if (action === "editSaved") openEditForm(id, true);
   if (action === "delete") deleteRecipe(id);
   if (action === "fav") toggleFavorite(id);
 });

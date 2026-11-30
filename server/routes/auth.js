@@ -9,7 +9,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^[0-9]{9,11}$/;
 
 function publicUser(user) {
-  const { _id, password, ...safeUser } = user;
+  const { _id, password, savedRecipeEdits, ...safeUser } = user;
   return safeUser;
 }
 

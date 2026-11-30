@@ -265,6 +265,88 @@ test("API accounts, authorization, recipe CRUD and data queries", async () => {
   assert.notEqual(storedUser.password, "test-password-123");
   assert.match(storedUser.password, /^\$2[aby]\$/);
 
+  const originalRecipe = await request("/api/recipes/1");
+  assert.equal(originalRecipe.response.status, 200);
+  const saveOriginal = await request("/api/recipes/1/save", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(saveOriginal.response.status, 200);
+  assert.equal(saveOriginal.body.saved, true);
+
+  const savedRecipesBeforeEdit = await request("/api/recipes/saved/all", {
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(savedRecipesBeforeEdit.response.status, 200);
+  assert.equal(savedRecipesBeforeEdit.body.recipes.length, 1);
+  assert.equal(savedRecipesBeforeEdit.body.recipes[0].isSavedCopy, true);
+  assert.equal(savedRecipesBeforeEdit.body.recipes[0].name, originalRecipe.body.recipe.name);
+
+  const savedEditData = {
+    name: "Phở bò bản đã lưu",
+    category: originalRecipe.body.recipe.category,
+    level: "Trung bình",
+    time: 45,
+    servings: 3,
+    calories: originalRecipe.body.recipe.calories,
+    ingredients: ["300 g bánh phở", "250 g thịt bò"],
+    steps: ["Nấu nước dùng.", "Trụng bánh phở và chan nước dùng."]
+  };
+  const editUnsavedRecipe = await request("/api/recipes/2/saved-copy", {
+    method: "PUT",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(savedEditData)
+  });
+  assert.equal(editUnsavedRecipe.response.status, 403);
+
+  const unauthenticatedSavedEdit = await request("/api/recipes/1/saved-copy", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(savedEditData)
+  });
+  assert.equal(unauthenticatedSavedEdit.response.status, 401);
+
+  const editSavedRecipe = await request("/api/recipes/1/saved-copy", {
+    method: "PUT",
+    headers: {
+      Authorization: "Bearer " + userTokenNew,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(savedEditData)
+  });
+  assert.equal(editSavedRecipe.response.status, 200);
+
+  const savedRecipesAfterEdit = await request("/api/recipes/saved/all", {
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(savedRecipesAfterEdit.body.recipes[0].name, savedEditData.name);
+  assert.equal(savedRecipesAfterEdit.body.recipes[0].time, savedEditData.time);
+  const savedFilter = new URLSearchParams({
+    keyword: "bản đã lưu",
+    category: "Món chính",
+    level: "Trung bình"
+  });
+  const filteredSavedRecipes = await request("/api/recipes/saved/all?" + savedFilter.toString(), {
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(filteredSavedRecipes.body.total, 1);
+  assert.equal(filteredSavedRecipes.body.recipes[0].name, savedEditData.name);
+  const userProfile = await request("/api/auth/me", {
+    headers: { Authorization: "Bearer " + userTokenNew }
+  });
+  assert.equal(userProfile.response.status, 200);
+  assert.equal("savedRecipeEdits" in userProfile.body.user, false);
+
+  const originalAfterSavedEdit = await request("/api/recipes/1");
+  assert.equal(originalAfterSavedEdit.body.recipe.name, originalRecipe.body.recipe.name);
+  assert.equal(originalAfterSavedEdit.body.recipe.time, originalRecipe.body.recipe.time);
+  const homeRecipe = await request("/api/recipes?keyword=ph%E1%BB%9F");
+  assert.equal(homeRecipe.body.recipes[0].name, originalRecipe.body.recipe.name);
+  assert.equal("isSavedCopy" in homeRecipe.body.recipes[0], false);
+
   const invalidRecipe = await request("/api/recipes", {
     method: "POST",
     headers: {

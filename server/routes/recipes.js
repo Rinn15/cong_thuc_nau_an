@@ -101,12 +101,6 @@ router.get("/", async (req, res) => {
   const authorId = parseId(req.query.authorId);
   const filter = makeRecipeFilter(keyword, level, favOnly, authorId);
 
-  const savedUserId = parseId(req.query.savedUserId);
-  if (savedUserId) {
-    const user = await getDatabase().collection("users").findOne({ id: savedUserId });
-    const savedIds = Array.isArray(user && user.savedRecipeIds) ? user.savedRecipeIds : [];
-    filter.id = { $in: savedIds };
-  }
   const categories = getDatabase().collection("categories");
   if (category) {
     const categoryRecord = await categories.findOne({ name: category });
@@ -209,21 +203,105 @@ router.get("/saved/all", authenticateToken, async (req, res) => {
   const users = getDatabase().collection("users");
   const user = await users.findOne({ id: req.user.id });
   const savedIds = Array.isArray(user && user.savedRecipeIds) ? user.savedRecipeIds : [];
-
-  if (savedIds.length === 0) {
-    return res.json({ recipes: [], total: 0 });
-  }
-
-  const recipes = await getDatabase().collection("recipes")
-    .find({ id: { $in: savedIds } }, { projection: { _id: 0 } })
-    .sort({ id: -1 })
-    .toArray();
-
   const categories = await getDatabase().collection("categories").find().toArray();
   const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
+  const savedRecipeEdits = user && user.savedRecipeEdits &&
+    typeof user.savedRecipeEdits === "object" && !Array.isArray(user.savedRecipeEdits)
+    ? user.savedRecipeEdits
+    : {};
+  const savedRecipes = savedIds.length
+    ? await getDatabase().collection("recipes")
+      .find({ id: { $in: savedIds } }, { projection: { _id: 0 } })
+      .toArray()
+    : [];
+  const keyword = typeof req.query.keyword === "string"
+    ? req.query.keyword.trim().toLocaleLowerCase("vi")
+    : "";
+  const category = typeof req.query.category === "string" ? req.query.category.trim() : "";
+  const level = typeof req.query.level === "string" ? req.query.level.trim() : "";
+  const favOnly = req.query.favOnly === "true" || req.query.favOnly === "1";
+  const sort = sortOptions[req.query.sort] || sortOptions.newest;
+  const [sortField, sortDirection] = Object.entries(sort)[0];
 
-  const publicList = recipes.map((r) => publicRecipe(r, categoryNames.get(r.categoryId)));
+  const recipes = savedRecipes.map((recipe) => ({
+    ...recipe,
+    ...(savedRecipeEdits[String(recipe.id)] || {}),
+    id: recipe.id,
+    isSavedCopy: true
+  })).filter((recipe) => {
+    const categoryName = categoryNames.get(recipe.categoryId) || "";
+    if (category && categoryName !== category) return false;
+    if (level && recipe.level !== level) return false;
+    if (favOnly && !recipe.favorite) return false;
+    if (keyword) {
+      const searchableText = [recipe.name].concat(
+        Array.isArray(recipe.ingredients) ? recipe.ingredients : []
+      ).join(" ").toLocaleLowerCase("vi");
+      if (!searchableText.includes(keyword)) return false;
+    }
+    return true;
+  }).sort((left, right) => {
+    const leftValue = sortField === "nameKey"
+      ? String(left.nameKey || left.name).toLocaleLowerCase("vi")
+      : left[sortField];
+    const rightValue = sortField === "nameKey"
+      ? String(right.nameKey || right.name).toLocaleLowerCase("vi")
+      : right[sortField];
+    if (leftValue === rightValue) return 0;
+    return (leftValue < rightValue ? -1 : 1) * sortDirection;
+  });
+
+  const publicList = recipes.map((recipe) =>
+    publicRecipe(recipe, categoryNames.get(recipe.categoryId))
+  );
   return res.json({ recipes: publicList, total: publicList.length });
+});
+
+router.put("/:id/saved-copy", authenticateToken, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) {
+    return res.status(400).json({ message: "Mã công thức không hợp lệ." });
+  }
+
+  const users = getDatabase().collection("users");
+  const user = await users.findOne(
+    { id: req.user.id },
+    { projection: { savedRecipeIds: 1 } }
+  );
+  const savedIds = Array.isArray(user && user.savedRecipeIds) ? user.savedRecipeIds : [];
+  if (!savedIds.includes(id)) {
+    return res.status(403).json({ message: "Bạn chỉ có thể sửa công thức đã lưu trong tài khoản của mình." });
+  }
+
+  const original = await getDatabase().collection("recipes").findOne({ id });
+  if (!original) {
+    return res.status(404).json({ message: "Không tìm thấy công thức gốc." });
+  }
+
+  const validated = await validateRecipe(req.body || {});
+  if (validated.error) {
+    return res.status(400).json({ message: validated.error });
+  }
+
+  const savedCopyPath = "savedRecipeEdits." + id;
+  const result = await users.updateOne(
+    { id: req.user.id, savedRecipeIds: id },
+    {
+      $set: {
+        [savedCopyPath]: {
+          ...validated.value,
+          updatedAt: new Date().toISOString()
+        }
+      }
+    }
+  );
+  if (!result.matchedCount) {
+    return res.status(403).json({ message: "Công thức không còn trong danh sách đã lưu." });
+  }
+
+  return res.json({
+    message: "Đã cập nhật bản đã lưu riêng. Công thức gốc vẫn được giữ nguyên."
+  });
 });
 
 // Lưu / Bỏ lưu công thức (Toggle Save)

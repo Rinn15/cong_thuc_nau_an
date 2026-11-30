@@ -9,7 +9,7 @@ router.use(authenticateToken, requireAdmin);
 
 router.get("/", async (req, res) => {
   const users = await getDatabase().collection("users")
-    .find({}, { projection: { _id: 0, password: 0 } })
+    .find({}, { projection: { _id: 0, password: 0, savedRecipeEdits: 0 } })
     .sort({ id: 1 })
     .toArray();
   const stats = await getDatabase().collection("users").aggregate([
